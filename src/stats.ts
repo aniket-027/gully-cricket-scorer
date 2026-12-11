@@ -102,7 +102,7 @@ export function profile(matches: Match[], name: string, fmt: Fmt): Profile {
     if (!played) continue;
     p.matches++;
     const vs = E.isSolo(m) ? `Solo with ${m.teams[0].players.length - 1} other${m.teams[0].players.length === 2 ? "" : "s"}` : E.isCommon(m, id) ? `${m.teams[0].name} and ${m.teams[1].name} (common)` : m.teams[side === 0 ? 1 : 0].name;
-    if (p.recent.length < 8) p.recent.push({ matchId: m.id, date: m.createdAt, vs, bat, bowl });
+    p.recent.push({ matchId: m.id, date: m.createdAt, vs, bat, bowl });
   }
   return p;
 }
