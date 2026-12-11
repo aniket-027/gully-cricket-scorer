@@ -25,6 +25,7 @@ import { ChevronRight, Merge, Pencil, Share2, Users, X } from "@/ui/icons";
 import { AddFromGroup, GroupsSheet } from "./groups";
 import { pickPhoto } from "@/lib/photo";
 import { validPhoto } from "@shared/photo";
+import { AdBanner } from "@/ui/AdBanner";
 import { Badge, ButtonRow, C, Card, ConfirmSheet, GhostButton, Header, Num, Page, Press, PrimaryButton, SectionTitle, Segmented, Sheet, tw, Txt } from "@/ui/ui";
 
 const FONTS = { "400": "Poppins_400Regular", "500": "Poppins_500Medium", "600": "Poppins_600SemiBold", "700": "Poppins_700Bold" } as const;
@@ -214,6 +215,7 @@ export function Teams() {
         ListEmptyComponent={<Txt style={tw`pt-3 text-center text-sm text-mute`}>Teams you play are saved here.</Txt>}
         ListFooterComponent={
           <View style={tw`px-4 pt-5`}>
+            <AdBanner slot="teams" />
             <ButtonRow labels={["Player groups", "Merge players"]} icon size={14}>
               <GhostButton onPress={() => setGroupsOpen(true)}>
                 <View style={tw`flex-row items-center gap-2`}>
@@ -419,6 +421,7 @@ export function PlayerProfile() {
         </Card>
         {p.recent.length > 0 && (
           <Card style={tw`p-0 overflow-hidden`}>
+            <View style={tw`px-4`}><AdBanner slot="profile" /></View>
             <View style={tw`px-4 pt-3`}><SectionTitle>Recent matches</SectionTitle></View>
             {p.recent.map((r) => (
               <Press key={r.matchId} onPress={() => go("scorecard", r.matchId)}

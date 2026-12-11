@@ -19,6 +19,7 @@ import { initDevice } from "@/lib/device";
 import { trackScreen } from "@/lib/track";
 import { initCrash } from "@/lib/crash";
 import mobileAds from "react-native-google-mobile-ads";
+import { warmInterstitial } from "@/lib/ads";
 import { startAccountSync } from "@/lib/account";
 import { liveSupported, publish } from "@/lib/live";
 import { linkOpened } from "@/lib/links";
@@ -79,7 +80,7 @@ export default function Root() {
     void Promise.all([initDevice(), hydrated()]).then(() => { clearPractice(); resume.current = useStore.getState().screen; setReady(true); });
   }, []);
   useEffect(() => { setNavRef(nav); }, [nav]);
-  useEffect(() => { void mobileAds().initialize().catch(() => {}); }, []);
+  useEffect(() => { void mobileAds().initialize().then(warmInterstitial).catch(() => {}); }, []);
   useEffect(() => (ready ? startAccountSync() : undefined), [ready]);
 
   // Mirror the top route into the store, which screens read for the tab bar and resume-on-reopen.

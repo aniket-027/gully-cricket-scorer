@@ -9,6 +9,7 @@ import { canScore } from "@/lib/device";
 import { useMatch, useStore } from "@/lib/store";
 import { sendText, shareImage, sharePdf, shareText, type ImageKind } from "@/lib/share";
 import { AdBanner } from "@/ui/AdBanner";
+import { interstitialOnExit } from "@/lib/ads";
 import { Badge, Board, ButtonRow, C, Card, GhostButton, Header, Num, Page, Press, PrimaryButton, ScoreHero, Txt, tw, NotFound } from "@/ui/ui";
 import { SmallCard } from "@/ui/ScorecardImages";
 import { MatchPoster, WinnerPoster } from "@/ui/Posters";
@@ -270,7 +271,7 @@ export default function Result() {
   return (
     <View style={tw`flex-1`}>
       <Page>
-        <Header title="Match summary" back={() => go("home")} />
+        <Header title="Match summary" back={() => { go("home"); interstitialOnExit(); }} />
         <View style={tw`gap-3 px-4 pt-1`}>
           <View style={tw`items-center`}>
             <Num style={[lbl, tw`font-medium`]}>{`${date} · ${E.formatText(m)}`}</Num>
@@ -325,7 +326,7 @@ export default function Result() {
           {m.series ? null : m.cup
             ? <PrimaryButton tone="navy" onPress={() => { useStore.setState({ cupId: m.cup!.id }); go("cup"); }}>Back to the cup</PrimaryButton>
             : rematchShown(m) ? null : <PrimaryButton tone="navy" onPress={() => go("setup")}>Play again, same teams</PrimaryButton>}
-          <View style={tw`pt-3`}><AdBanner /></View>
+          <View style={tw`pt-3`}><AdBanner slot="result" /></View>
         </View>
       </Page>
       {winner && <Confetti />}
@@ -354,7 +355,7 @@ function SoloResult({ m }: { m: Match }) {
   return (
     <View style={tw`flex-1`}>
       <Page>
-        <Header title="Match summary" back={() => go("home")} />
+        <Header title="Match summary" back={() => { go("home"); interstitialOnExit(); }} />
         <View style={tw`gap-3 px-4 pt-1`}>
           <View style={tw`items-center`}>
             <Num style={[lbl, tw`font-medium`]}>{`${date} · ${E.formatText(m)}`}</Num>
@@ -412,7 +413,7 @@ function SoloResult({ m }: { m: Match }) {
           <Sharing m={m} text={() => { track(EV.share, { what: "text" }); void sendText(soloText(m)); }} textLabel="Send standings as text" />
           <GhostButton onPress={() => go("scorecard")}><IconLabel tone={C.teal}>Full scorecard</IconLabel></GhostButton>
           {rematchShown(m) ? null : <PrimaryButton tone="navy" onPress={again}><IconLabel icon={RotateCcw}>Play again, same players</IconLabel></PrimaryButton>}
-          <View style={tw`pt-3`}><AdBanner /></View>
+          <View style={tw`pt-3`}><AdBanner slot="result" /></View>
         </View>
       </Page>
       {winner && <Confetti />}

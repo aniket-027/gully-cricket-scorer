@@ -58,7 +58,7 @@ export function History() {
         }
         ListFooterComponent={<View style={tw`gap-3 px-4`}>
           {list.length > 0 && <Txt style={tw`text-center text-xs text-mute`}>Hold a match to delete it.</Txt>}
-          <AdBanner />
+          <AdBanner slot="lists" />
         </View>}
       />
       {ask && <ConfirmSheet title="Delete this match?" body={`${ask.teams[0].name} vs ${ask.teams[1].name}. Its runs and wickets come off everyone's stats.`}
@@ -167,7 +167,7 @@ export function Stats() {
               </Press>
             </View>
           )}
-          <View style={tw`px-4`}><AdBanner /></View>
+          <View style={tw`px-4`}><AdBanner slot="lists" /></View>
         </>}
       />
     </Page>
