@@ -10,6 +10,7 @@ import { Badge, BallChip, Card, Header, LivePill, PrimaryButton } from "../ui";
 import { SoloTable } from "../sheets";
 import { PairsStrip } from "../liveSheets";
 import { oversLine } from "../liveKit";
+import { playLink } from "../playStore";
 
 export default function Watch() {
   const { watchCode, watchKey, go } = useStore();
@@ -46,9 +47,23 @@ export default function Watch() {
           </p>
         )}
         {!watchKey && <p className="text-center text-xs text-mute">Joined by code. Open the scorer's link to be sure it's really them.</p>}
+        <GetApp />
         <PrimaryButton tone="navy" onClick={() => go("home")}>Stop watching</PrimaryButton>
       </main>
     </div>
+  );
+}
+
+/** Every viewer has a phone and a gully match of their own: offer the app right under the score. */
+function GetApp() {
+  if (!/android/i.test(navigator.userAgent)) return null;
+  return (
+    <Card className="space-y-3 text-center">
+      <p className="text-[15px] font-semibold">Want to score your own match like this?</p>
+      <p className="text-sm text-mute">Gully Cricket Scorer is free on Google Play. No login needed.</p>
+      <a href={playLink("watch_page")} target="_blank" rel="noopener" onClick={() => track(EV.get_app, { from: "watch" })}
+        className="press flex min-h-14 w-full items-center justify-center rounded-2xl bg-sun text-[17px] font-bold text-ink">Get the app</a>
+    </Card>
   );
 }
 

@@ -24,6 +24,10 @@ import { SeriesAfterMatch } from "./Series";
 import { track } from "@/lib/track";
 import { EV } from "@shared/events";
 import { askForReview } from "@/lib/review";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { setWeekly, weeklyOn } from "@/lib/weekly";
+import { finishedReal, justFinished } from "@shared/nudges";
+import { playFooter } from "@shared/playStore";
 
 const FRAMES = 260;
 const CONFETTI_MS = (FRAMES * 1000) / 60;
@@ -219,6 +223,36 @@ function ShareAsk({ m, delay }: { m: Match; delay: number }) {
   );
 }
 
+const REMINDER_ASKED = "gully-weekly-asked";
+
+/** Most players drop off after a match or two. Once, on a fresh real result, offer the Sunday game reminder. */
+function ReminderAsk({ m }: { m: Match }) {
+  const finished = useStore((s) => finishedReal(s.matches));
+  const [open, setOpen] = useState(false);
+  const fresh = !m.demo && canScore(m) && justFinished(m, Date.now());
+  useEffect(() => {
+    if (!fresh || finished < 1) return;
+    let gone = false;
+    void Promise.all([AsyncStorage.getItem(REMINDER_ASKED), weeklyOn()])
+      .then(([asked, on]) => { if (!gone && !asked && !on) setOpen(true); }).catch(() => {});
+    return () => { gone = true; };
+  }, [fresh, finished]);
+  const answer = (on: boolean) => {
+    void AsyncStorage.setItem(REMINDER_ASKED, "1").catch(() => {});
+    setOpen(false);
+    if (on) void setWeekly(true).then((now) => track(EV.weekly_reminder, { on: now ? 1 : 0, from: "result" }));
+  };
+  if (!open) return null;
+  return (
+    <Card style={tw`gap-3 p-4`}>
+      <Txt style={tw`text-[16px] font-semibold text-fg`}>Play again next week?</Txt>
+      <Txt style={tw`text-[14px] leading-5 text-teal`}>Get a reminder every Sunday evening to plan the next game.</Txt>
+      <PrimaryButton onPress={() => answer(true)}>Remind me on Sundays</PrimaryButton>
+      <GhostButton onPress={() => answer(false)}>No thanks</GhostButton>
+    </Card>
+  );
+}
+
 /** Undo sits right under the result, where a wrong last ball gets noticed. */
 function UndoLast({ m }: { m: Match }) {
   const undo = useStore((s) => s.undo);
@@ -306,6 +340,7 @@ export default function Result() {
           <ReviewAsk m={m} />
           <ShareAsk m={m} delay={winner ? CONFETTI_MS : 500} />
           <NamePlayers m={m} />
+          <ReminderAsk m={m} />
           {m.series && <SeriesAfterMatch m={m} />}
           {potm && <PotmCard name={potm.name} line={potm.line} />}
           <View style={tw`flex-row gap-2`}>
@@ -337,7 +372,7 @@ export default function Result() {
 
 /** Solo standings as WhatsApp text. */
 const soloText = (m: Match) =>
-  [`Gully cricket, ${E.formatText(m)}`, E.result(m)?.text ?? "", "", ...soloLines(m), "", "Scored with ai.sahilchalke.com/score"].join("\n");
+  [`Gully cricket, ${E.formatText(m)}`, E.result(m)?.text ?? "", "", ...soloLines(m), "", playFooter("solo_text")].join("\n");
 
 const BOWL: [string, number][] = [["O", 36], ["W", 30], ["R", 34], ["Econ", 44]];
 
@@ -390,6 +425,7 @@ function SoloResult({ m }: { m: Match }) {
           <ReviewAsk m={m} />
           <ShareAsk m={m} delay={winner ? CONFETTI_MS : 500} />
           <NamePlayers m={m} />
+          <ReminderAsk m={m} />
           {potm && <PotmCard name={potm.name} line={potm.line} />}
           <Txt style={[lbl, tw`mt-2`]}>Standings</Txt>
           <Card style={tw`p-0 overflow-hidden`}><SoloTable match={m} full highlight={res.winnerId} /></Card>

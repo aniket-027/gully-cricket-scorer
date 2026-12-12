@@ -40,6 +40,7 @@ export const EV = {
   live_share_start: "live_share_start",
   live_share_stop: "live_share_stop",
   watch_live: "watch_live",
+  get_app: "get_app",
   handover_start: "handover_start",
   move_scoring_in: "move_scoring_in",
   take_scoring_back: "take_scoring_back",

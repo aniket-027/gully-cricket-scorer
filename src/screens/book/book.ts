@@ -6,6 +6,7 @@ import {
 } from "../../records";
 import { leaders, type Fmt } from "../../stats";
 import { skillScore, tierOf } from "../../playerCard";
+import { playFooter } from "../../playStore";
 
 /** Words and summaries for the Gully Book screen, shared by the web and the app. */
 
@@ -189,7 +190,7 @@ export function shareSummary(s: Summary): string {
     r.highestScore ? `Highest score: ${r.highestScore.name} ${r.highestScore.text}` : "",
     r.bestBowling ? `Best bowling: ${r.bestBowling.name} ${r.bestBowling.text}` : "",
     r.highestTotal ? `Highest total: ${r.highestTotal.name} ${r.highestTotal.text}` : "",
-  ].filter(Boolean).concat("", "Scored with ai.sahilchalke.com/score").join("\n");
+  ].filter(Boolean).concat("", playFooter("book_text")).join("\n");
 }
 
 /** Everything the book shows for one format. Memoise it on matches, teams and format. */

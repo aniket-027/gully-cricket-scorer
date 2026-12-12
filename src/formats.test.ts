@@ -31,7 +31,7 @@ function readsCleanly(m: Match) {
   });
   runRates(m); mvp(m); matchAwards(m); poster(m);
   expect(scoresheetHtml(m)).toContain("<section>");
-  expect(summaryText(m)).toContain("Scored with");
+  expect(summaryText(m)).toContain("play.google.com/store/apps/details?id=com.sahilchalke.gullyscorer");
 }
 
 describe("charts, MVP, posters and sharing across formats", () => {

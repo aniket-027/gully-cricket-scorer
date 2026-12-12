@@ -40,12 +40,12 @@ export function backupAskDue(p: { supported: boolean; signedIn: boolean; finishe
 /** The backup ask is new on the match that first reaches its mark; that Result visit belongs to it alone. */
 export const backupAskIsNew = (due: BackupAsk | null, finished: number) => due !== null && finished === due;
 
-/** The Play review dialog gets two chances at most: around the 3rd finished match, and around the 8th. */
-export const REVIEW_ASK_AT = [3, 8] as const;
+/** The Play review dialog gets two chances at most: the 2nd finished match (before the backup ask at 3), and the 6th. */
+export const REVIEW_ASK_AT = [2, 6] as const;
 export type ReviewAsk = (typeof REVIEW_ASK_AT)[number];
 
 /**
- * The review chance due on this Result visit, or null. `used` is the last chance already spent (0, 3 or 8).
+ * The review chance due on this Result visit, or null. `used` is the last chance already spent (0, 2 or 6).
  * Only for a real match that just finished, and never on the visit where the backup ask first appears.
  */
 export function reviewAskDue(p: { finished: number; used: number; justFinished: boolean; demo: boolean; backupIsNew: boolean }): ReviewAsk | null {

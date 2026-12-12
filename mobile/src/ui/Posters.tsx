@@ -4,6 +4,7 @@ import Svg, { Defs, Ellipse, G, Line, LinearGradient, Path, RadialGradient, Rect
 import type { Match } from "@shared/engine/types";
 import { poster, type Poster } from "@shared/poster";
 import { Board, C, Num, Txt } from "./ui";
+import { PLAY_SHORT_LINE } from "@shared/playStore";
 
 // Share posters in Floodlights: charcoal, lime and grey. Laid out at 360 x 450 and scaled by k for previews.
 const BASE = 360, RATIO = 450 / 360;
@@ -74,7 +75,7 @@ function Footer({ k, p }: { k: number; p: Poster }) {
   return (
     <View style={{ position: "absolute", left: 20 * k, right: 20 * k, bottom: 14 * k, flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 * k }}>
       <Txt numberOfLines={1} style={{ flexShrink: 1, fontSize: 10.5 * k, fontWeight: "500", color: C.teal }}>{p.tagline}</Txt>
-      <Num style={{ fontSize: 8.5 * k, color: C.mute, fontWeight: "500" }}>ai.sahilchalke.com/score</Num>
+      <Num style={{ fontSize: 8.5 * k, color: C.mute, fontWeight: "500" }}>{PLAY_SHORT_LINE}</Num>
     </View>
   );
 }

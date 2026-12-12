@@ -6,6 +6,7 @@ import { playerOfTheMatch } from "@shared/mvp";
 import { extrasLine, inningsTitle } from "@shared/scoresheet";
 import { highlightRows } from "@shared/share";
 import { Txt } from "./ui";
+import { PLAY_IMAGE_LINE } from "@shared/playStore";
 
 // Native copies of the web canvas images in src/share.ts. Every number below is in canvas pixels (1080 wide)
 // and is scaled by k, so the default 360pt layout captures back to the same 1080px image.
@@ -87,7 +88,7 @@ export function FullCard({ m, width = 360 }: { m: Match; width?: number }) {
       <T k={k} x={X + 34} y={244} size={40} weight="800" color="#111111" max={W - 200}>{res?.text ?? "In progress"}</T>
       {potm && <T k={k} x={X} y={320} size={28} weight="500" color="#ffffff" max={W - 140}>{`Player of the match: ${potm.name}, ${potm.line}`}</T>}
       {out}
-      <T k={k} x={X} y={H - 40} size={28} weight="500" color="#9a9aa5">Scored with ai.sahilchalke.com/score</T>
+      <T k={k} x={X} y={H - 40} size={28} weight="500" color="#9a9aa5">{PLAY_IMAGE_LINE}</T>
     </View>
   );
 }
@@ -163,7 +164,7 @@ export function SmallCard({ m, width = 360 }: { m: Match; width?: number }) {
         );
       })}
 
-      <T k={k} x={70} y={H - 50} size={28} weight="500" color="#9a9aa5">Scored with ai.sahilchalke.com/score</T>
+      <T k={k} x={70} y={H - 50} size={28} weight="500" color="#9a9aa5">{PLAY_IMAGE_LINE}</T>
     </View>
   );
 }

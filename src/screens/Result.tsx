@@ -14,6 +14,7 @@ import { shouldPrompt } from "../sharePrompt";
 import { SeriesAfterMatch } from "./Series";
 import { track } from "../track";
 import { EV } from "../events";
+import { playFooter } from "../playStore";
 
 function Confetti() {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -103,7 +104,7 @@ const rematchShown = (m: Match) => canRematch(m) && canScore(m);
 
 /** Solo standings as WhatsApp text. */
 const soloText = (m: Match) =>
-  [`Gully cricket, ${E.formatText(m)}`, E.result(m)?.text ?? "", "", ...soloLines(m), "", "Scored with ai.sahilchalke.com/score"].join("\n");
+  [`Gully cricket, ${E.formatText(m)}`, E.result(m)?.text ?? "", "", ...soloLines(m), "", playFooter("solo_text")].join("\n");
 
 /** The evening's running score and a one-tap rematch: same teams and rules, straight to the openers. */
 function Rematch({ m }: { m: Match }) {

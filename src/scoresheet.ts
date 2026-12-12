@@ -2,6 +2,7 @@ import * as E from "./engine/engine";
 import type { Match } from "./engine/types";
 import { matchAwards, mvp } from "./mvp";
 import { posterDate } from "./poster";
+import { PLAY_IMAGE_LINE } from "./playStore";
 
 /** The whole match as a printable A4 page. The web prints it, the app turns it into a PDF with expo-print. */
 
@@ -72,6 +73,6 @@ export function scoresheetHtml(m: Match): string {
 ${standings}${aw}
 ${m.innings.map((_, i) => inningsBlock(m, i)).join("\n")}
 ${mv}
-<footer>Scored with ai.sahilchalke.com/score</footer>
+<footer>${PLAY_IMAGE_LINE}</footer>
 </body></html>`;
 }

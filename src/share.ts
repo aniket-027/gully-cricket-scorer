@@ -5,6 +5,7 @@ import { poster, type Poster } from "./poster";
 import { extrasLine, inningsTitle, scoresheetHtml } from "./scoresheet";
 import { track } from "./track";
 import { EV, IMAGE_SHARE } from "./events";
+import { PLAY_IMAGE_LINE, PLAY_SHORT_LINE, playFooter } from "./playStore";
 
 const innTitle = (m: Match, i: number) => {
   const st = E.replay(m, i);
@@ -35,7 +36,7 @@ export function summaryText(m: Match): string {
     ...(E.isSolo(m) ? ["", "*Standings*", ...soloLines(m)] : []),
     ...innings,
     "",
-    "Scored with ai.sahilchalke.com/score",
+    playFooter("scorecard_text"),
   ].filter((l, i, a) => l || a[i - 1]).join("\n");
 }
 
@@ -100,7 +101,7 @@ export async function fullScorecardImage(m: Match): Promise<Blob> {
     }
     y += 40;
   }
-  g.fillStyle = MUTE; g.font = F(500, 28); g.fillText("Scored with ai.sahilchalke.com/score", X, H - 40);
+  g.fillStyle = MUTE; g.font = F(500, 28); g.fillText(PLAY_IMAGE_LINE, X, H - 40);
   return png(c);
 }
 
@@ -158,7 +159,7 @@ export async function scorecardImage(m: Match): Promise<Blob> {
     y += 150;
   }
 
-  g.fillStyle = MUTE; g.font = F(500, 28); g.fillText("Scored with ai.sahilchalke.com/score", 70, H - 50);
+  g.fillStyle = MUTE; g.font = F(500, 28); g.fillText(PLAY_IMAGE_LINE, 70, H - 50);
   return png(c);
 }
 
@@ -218,7 +219,7 @@ function performers(g: CanvasRenderingContext2D, p: Poster, y: number, W: number
 
 function footer(g: CanvasRenderingContext2D, p: Poster, W: number, H: number) {
   g.fillStyle = CREAM; g.font = F(600, 28); g.fillText(clip(g, p.tagline, 560), 70, H - 56);
-  g.textAlign = "right"; g.fillStyle = MUTE; g.font = F(500, 24); g.fillText("ai.sahilchalke.com/score", W - 70, H - 56); g.textAlign = "left";
+  g.textAlign = "right"; g.fillStyle = MUTE; g.font = F(500, 24); g.fillText(PLAY_SHORT_LINE, W - 70, H - 56); g.textAlign = "left";
 }
 
 /** Match poster: both teams (or the solo standings), the result and the top three on MVP points. */

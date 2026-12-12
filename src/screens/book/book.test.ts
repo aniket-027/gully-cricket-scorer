@@ -31,7 +31,7 @@ describe("gully book copy", () => {
 
   it("writes a short share text without blank gaps", () => {
     const text = shareSummary({ fmt: "limited", played: 1, since: null, runs: 1, sixes: 0, wickets: 2, ducks: 1, best: null, records: none });
-    expect(text).toBe("Our Gully Book (limited overs)\n1 match\n1 run, 0 sixes, 2 wickets, 1 duck\n\nScored with ai.sahilchalke.com/score");
+    expect(text).toBe("Our Gully Book (limited overs)\n1 match\n1 run, 0 sixes, 2 wickets, 1 duck\n\nScore your own match free: https://play.google.com/store/apps/details?id=com.sahilchalke.gullyscorer&referrer=utm_source%3Dbook_text%26utm_medium%3Dshare");
   });
 
   it("is empty with no matches", () => {

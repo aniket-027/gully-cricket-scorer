@@ -98,14 +98,14 @@ describe("backup ask after finished matches", () => {
 });
 
 describe("in-app review ask", () => {
-  const base = { finished: 3, used: 0, justFinished: true, demo: false, backupIsNew: false };
-  it("stays quiet before the 3rd finished match", () => {
-    for (const finished of [0, 1, 2]) expect(reviewAskDue({ ...base, finished })).toBeNull();
+  const base = { finished: 2, used: 0, justFinished: true, demo: false, backupIsNew: false };
+  it("stays quiet before the 2nd finished match", () => {
+    for (const finished of [0, 1]) expect(reviewAskDue({ ...base, finished })).toBeNull();
   });
-  it("is due on the 3rd finished match", () => expect(reviewAskDue(base)).toBe(3));
+  it("is due on the 2nd finished match", () => expect(reviewAskDue(base)).toBe(2));
   it("waits a match when the backup ask first shows on this one", () => {
-    expect(reviewAskDue({ ...base, backupIsNew: true })).toBeNull();
-    expect(reviewAskDue({ ...base, finished: 4 })).toBe(3);
+    expect(reviewAskDue({ ...base, finished: 3, backupIsNew: true })).toBeNull();
+    expect(reviewAskDue({ ...base, finished: 4 })).toBe(2);
   });
   it("only counts the backup ask as new on the match that reaches its mark", () => {
     expect(backupAskIsNew(3, 3)).toBe(true);
@@ -117,26 +117,26 @@ describe("in-app review ask", () => {
     expect(reviewAskDue({ ...base, demo: true })).toBeNull();
     expect(reviewAskDue({ ...base, justFinished: false })).toBeNull();
   });
-  it("after a missed first chance, waits for the 8th match", () => {
-    const used = reviewUsedAfter(3, false);
-    expect(used).toBe(3);
-    for (const finished of [4, 5, 6, 7]) expect(reviewAskDue({ ...base, finished, used })).toBeNull();
-    expect(reviewAskDue({ ...base, finished: 8, used })).toBe(8);
-    expect(reviewAskDue({ ...base, finished: 9, used })).toBe(8);
+  it("after a missed first chance, waits for the 6th match", () => {
+    const used = reviewUsedAfter(2, false);
+    expect(used).toBe(2);
+    for (const finished of [3, 4, 5]) expect(reviewAskDue({ ...base, finished, used })).toBeNull();
+    expect(reviewAskDue({ ...base, finished: 6, used })).toBe(6);
+    expect(reviewAskDue({ ...base, finished: 9, used })).toBe(6);
   });
   it("never asks again once the dialog was requested", () => {
-    const used = reviewUsedAfter(3, true);
-    for (const finished of [4, 8, 9, 30]) expect(reviewAskDue({ ...base, finished, used })).toBeNull();
+    const used = reviewUsedAfter(2, true);
+    for (const finished of [3, 6, 9, 30]) expect(reviewAskDue({ ...base, finished, used })).toBeNull();
   });
   it("never asks again after the second chance, hit or miss", () => {
     for (const requested of [true, false]) {
-      const used = reviewUsedAfter(8, requested);
-      for (const finished of [8, 9, 100]) expect(reviewAskDue({ ...base, finished, used })).toBeNull();
+      const used = reviewUsedAfter(6, requested);
+      for (const finished of [6, 9, 100]) expect(reviewAskDue({ ...base, finished, used })).toBeNull();
     }
   });
   it("gives a long-time player one chance only", () => {
-    expect(reviewAskDue({ ...base, finished: 20 })).toBe(8);
-    expect(reviewAskDue({ ...base, finished: 21, used: reviewUsedAfter(8, false) })).toBeNull();
+    expect(reviewAskDue({ ...base, finished: 20 })).toBe(6);
+    expect(reviewAskDue({ ...base, finished: 21, used: reviewUsedAfter(6, false) })).toBeNull();
   });
   it("treats a match as just finished for ten minutes", () => {
     const now = 1_000_000_000;
