@@ -3,14 +3,14 @@
     "name": "Gully Cricket Scorer",
     "slug": "gully-cricket-scorer",
     "scheme": "gullyscorer",
-    "version": "1.0.17",
+    "version": "1.0.18",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
     "backgroundColor": "#050507",
     "android": {
       "package": "com.sahilchalke.gullyscorer",
-      "versionCode": 18,
+      "versionCode": 19,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundImage": "./assets/android-icon-background.png",
