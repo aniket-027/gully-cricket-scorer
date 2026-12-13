@@ -208,4 +208,3 @@ export function SeriesAfterMatch({ m }: { m: Match }) {
     </Card>
   );
 }
-Structuring clear copy-paste instructions
