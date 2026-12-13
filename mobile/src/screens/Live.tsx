@@ -11,7 +11,7 @@ import { useMatch, useStore } from "@/lib/store";
 import { useLivePrefs, type LivePrefs } from "@/lib/livePrefs";
 import { say } from "@/lib/speak";
 import { BowlerSheet, EditBallSheet, FrenchNextSheet, Note, OpenersSheet, OversSheet, RainSheet, RetireSheet, SoloTable, SoloTurnSheet, WicketSheet } from "./sheets";
-import { AddPlayerSheet, BallLostSheet, ChangeLogSheet, Chip, DidRunSheet, KEY_LINE, OverthrowSheet, PairsStrip, PenaltySheet, PlayerLeftSheet, RenameSheet, RulesSheet, TurfChip, TurfSheet, WagonSheet } from "./liveSheets";
+import { AddPlayerSheet, BallLostSheet, ChangeLogSheet, Chip, DidRunSheet, OverthrowSheet, PairsStrip, PenaltySheet, PlayerLeftSheet, RenameSheet, RulesSheet, TurfChip, TurfSheet, WagonSheet, WrongBatterSheet, WrongBowlerSheet } from "./liveSheets";
 import { FirstBallCoach, LiveTips } from "@/ui/guide";
 import { BallChip, Beams, Board, buzz, C, Card, ChaseRing, ConfirmSheet, IconButton, LiveDot, LivePill, Num, Press, PrimaryButton, Sheet, Toggle, Txt, tw, NotFound } from "@/ui/ui";
 import { Crease } from "@/ui/gully";
@@ -28,13 +28,10 @@ import { PRACTICE_DONE_BODY, PRACTICE_DONE_TITLE, PRACTICE_START, PRACTICE_STEPS
 import { useSfx } from "@/lib/sfx";
 import { endPractice } from "@/lib/demo";
 
-const HAIR = "#24242d";
-const OUT_BG = "#2b1311", OUT_LINE = "#4a1f1a";
-const LBL = { fontSize: 12, letterSpacing: 0.6, color: C.mute };
-/** Keypad faces sit a step above the panel; KEY_LINE gives each key a 3:1 edge so it reads in sunlight. */
-const KEY_FILL = C.raised;
-const OUT_KEY_LINE = "#a4463c";
+/** Keypad faces sit a step above the panel; C.keyLine gives each key a 3:1 edge so it reads in sunlight. */
 type Toast = { text: string; key: number; redo?: boolean };
+
+const lbl = () => ({ fontSize: 12, letterSpacing: 0.6, color: C.mute });
 
 export default function Live() {
   useKeepAwake();
@@ -379,7 +376,7 @@ export default function Live() {
               <View accessible accessibilityLabel={`Need ${Math.max(0, need)} off ${left} ball${left === 1 ? "" : "s"}`}>
                 <ChaseRing done={st.runs / (tgt || 1)} size={fit === 2 ? 84 : fit ? 96 : wide ? 118 : 104}>
                   <Num maxFontSizeMultiplier={capN} style={tw`${fit === 2 ? "text-[20px]" : "text-[24px]"} font-bold`}>{Math.max(0, need)}</Num>
-                  <Txt maxFontSizeMultiplier={capT} style={LBL}>off <Num maxFontSizeMultiplier={capN} style={[LBL, { fontWeight: "500" }]}>{left}</Num></Txt>
+                  <Txt maxFontSizeMultiplier={capT} style={lbl()}>off <Num maxFontSizeMultiplier={capN} style={[lbl(), { fontWeight: "500" }]}>{left}</Num></Txt>
                 </ChaseRing>
               </View>
             )}
@@ -445,13 +442,13 @@ export default function Live() {
           </>) : m.status === "break" && solo ? (
             <View style={tw`mt-5`}>
               <Card style={tw`items-center p-5`}>
-                <Txt style={LBL}>Turn over</Txt>
+                <Txt style={lbl()}>Turn over</Txt>
                 <Txt style={tw`mt-1.5 text-center text-[16px] font-semibold`}>{name(inn.striker)}</Txt>
                 <Board style={{ fontSize: 44, lineHeight: 48, marginTop: 4 }}>{st.runs}</Board>
                 <Txt style={tw`mt-1 text-center text-[14px] text-teal`}>off <Num style={tw`text-[14px] text-fg`}>{me?.balls ?? 0}</Num>, {turnEnd(m, idx)}</Txt>
                 {rounds > 1 && <Txt style={tw`mt-1 text-center text-[12px] text-mute`}>Next up: round <Num style={tw`text-[12px] text-mute`}>{round}</Num> of <Num style={tw`text-[12px] text-mute`}>{rounds}</Num></Txt>}
               </Card>
-              <Txt style={[LBL, tw`mt-5 mb-2`]}>Standings</Txt>
+              <Txt style={[lbl(), tw`mt-5 mb-2`]}>Standings</Txt>
               <Card style={tw`p-0 overflow-hidden`}><SoloTable match={m} highlight={upNext} /></Card>
               <View style={tw`mt-5`}><PrimaryButton onPress={() => setTurnOpen(true)}>{french ? "Who bats next?" : `Start ${name(upNext)}'s turn`}</PrimaryButton></View>
               {french && <Wide onPress={() => setPanel("frenchStop")} border mt>Stop, most runs wins</Wide>}
@@ -459,7 +456,7 @@ export default function Live() {
             </View>
           ) : m.status === "break" && test ? (
             <Card style={tw`mt-5 items-center p-5`}>
-              <Txt style={LBL}>{inn.declared ? "Declared" : "Innings over"}</Txt>
+              <Txt style={lbl()}>{inn.declared ? "Declared" : "Innings over"}</Txt>
               <Txt style={tw`mt-1 text-center text-[16px] font-semibold`}>{batTeam.name} <Num style={tw`text-[28px]`}>{E.inningsScore(m, idx)}</Num></Txt>
               <Txt style={tw`mt-1 text-center font-semibold text-sun`}>{status}</Txt>
               {!!capText && <Txt style={tw`mt-1 text-center text-[13px] text-mute`}>{capText.slice(3)}</Txt>}
@@ -470,7 +467,7 @@ export default function Live() {
             </Card>
           ) : m.status === "break" ? (
             <Card style={tw`mt-5 items-center p-5`}>
-              <Txt style={LBL}>{inn.superOver ? "Super over break" : "Innings break"}</Txt>
+              <Txt style={lbl()}>{inn.superOver ? "Super over break" : "Innings break"}</Txt>
               <Txt style={tw`mt-1 text-center text-[16px] font-semibold`}>{batTeam.name} <Num style={tw`text-[28px]`}>{st.runs}/{st.wickets}</Num></Txt>
               <Txt style={tw`mt-1 text-center text-teal`}>{fieldTeam.name} need <Num style={tw`font-bold text-sun`}>{st.runs + 1}</Num> off <Num style={tw`text-teal`}>{inn.balls ?? inn.overs * bpo}</Num> balls</Txt>
               {notBatted.length > 0 && <Txt style={tw`mt-2 text-center text-[13px] text-mute`}>Didn't get a bat: {notBatted.map((p) => p.name).join(", ")}</Txt>}
@@ -486,7 +483,7 @@ export default function Live() {
                     onLongPress={() => { if (practice) return; buzz("tap"); setRename(id); }} delayLongPress={450}
                     accessibilityLabel={i === 0 ? `${name(id)}, on strike` : `${name(id)}, tap to swap strike`} accessibilityHint="Hold to rename"
                     accessibilityActions={[{ name: "longpress", label: "Rename" }]} onAccessibilityAction={() => setRename(id)}
-                    style={[tw`flex-row items-center ${fit === 2 ? "py-1" : fit ? "py-1.5" : "py-2"}`, i === 0 && { borderBottomWidth: 1, borderBottomColor: HAIR }]}>
+                    style={[tw`flex-row items-center ${fit === 2 ? "py-1" : fit ? "py-1.5" : "py-2"}`, i === 0 && { borderBottomWidth: 1, borderBottomColor: C.line }]}>
                     <View style={tw`w-3.5 items-start`}>
                       {i === 0
                         ? <View accessibilityLabel="On strike" style={tw`h-1.5 w-1.5 rounded-full bg-sun`} />
@@ -524,7 +521,7 @@ export default function Live() {
       </ScrollView>
 
       {scoring && (
-        <View style={[tw`rounded-t-[28px] border-t px-3.5 ${fit === 2 ? "pt-2" : "pt-3"}`, { backgroundColor: "#0d0d12", borderColor: "#24242d", paddingBottom: Math.max(18, insets.bottom + 10) }]}>
+        <View style={[tw`rounded-t-[28px] border-t px-3.5 ${fit === 2 ? "pt-2" : "pt-3"}`, { backgroundColor: C.panel, borderColor: C.line, paddingBottom: Math.max(18, insets.bottom + 10) }]}>
           <View style={[tw`w-full self-center`, { maxWidth: 480 }]}>
             {/* Tools sit in the fixed panel so a tall top area can never push them out of view. */}
             <View style={tw`-mt-1 ${padB} flex-row items-center justify-between border-b border-line pb-1.5`}>
@@ -592,14 +589,14 @@ export default function Live() {
       )}
       {!!milestone && <MilestoneBanner key={milestone.key} text={milestone.text} top={insets.top + 8} onDone={() => setMilestone(null)} />}
       {overCard && m.status === "done" && (
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(5,5,7,0.82)", zIndex: 70, elevation: 70, justifyContent: "center", padding: 20 }]}>
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: C.scrim, zIndex: 70, elevation: 70, justifyContent: "center", padding: 20 }]}>
           <Card style={[tw`w-full items-center self-center p-5`, { maxWidth: 420 }]}>
-            <Txt accessibilityRole="header" style={LBL}>Match over</Txt>
+            <Txt accessibilityRole="header" style={lbl()}>Match over</Txt>
             <Txt accessibilityLiveRegion="assertive" style={tw`mt-2 text-center text-[20px] font-semibold text-fg`}>{E.result(m)?.text ?? "Match over"}</Txt>
             {!locked && (
               <View style={tw`mt-5 w-full`}>
                 <Press onPress={() => undo(m.id)} accessibilityLabel="Undo last ball"
-                  style={[tw`w-full flex-row items-center justify-center gap-2 rounded-2xl border px-5`, { minHeight: 60, borderColor: KEY_LINE, backgroundColor: KEY_FILL }]}>
+                  style={[tw`w-full flex-row items-center justify-center gap-2 rounded-2xl border px-5`, { minHeight: 60, borderColor: C.keyLine, backgroundColor: C.raised }]}>
                   <Undo2 size={22} color={C.fg} strokeWidth={2.2} />
                   <Txt style={tw`text-[17px] font-semibold text-fg`}>Undo last ball</Txt>
                 </Press>
@@ -611,7 +608,7 @@ export default function Live() {
       )}
 
       {practice && pDone && (
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(5,5,7,0.82)", zIndex: 70, elevation: 70, justifyContent: "center", padding: 20 }]}>
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: C.scrim, zIndex: 70, elevation: 70, justifyContent: "center", padding: 20 }]}>
           <Card style={[tw`w-full items-center self-center p-5`, { maxWidth: 420 }]}>
             <Txt accessibilityRole="header" accessibilityLiveRegion="assertive" style={tw`text-center text-[22px] font-semibold text-fg`}>{PRACTICE_DONE_TITLE}</Txt>
             <Txt style={tw`mt-2 text-center text-[14px] leading-5 text-teal`}>{PRACTICE_DONE_BODY}</Txt>
@@ -667,13 +664,17 @@ export default function Live() {
       {panel === "lost" && <BallLostSheet match={m} onClose={() => setPanel(null)} onSave={(n) => { put(n); useStore.setState({ redo: [] }); setNotice("Ball lost. Dead ball, the over carries on."); }} />}
       {panel === "penalty" && <PenaltySheet match={m} onClose={() => setPanel(null)} onSave={(n) => { put(n); useStore.setState({ redo: [] }); }} />}
       {panel === "add" && <AddPlayerSheet match={m} onClose={() => setPanel(null)} onSave={(n) => put(n)} />}
+      {panel === "wrongBat" && <WrongBatterSheet match={m} onClose={() => setPanel(null)} onSave={(n) => { put(n); useStore.setState({ redo: [] }); }} />}
+      {panel === "wrongBowl" && <WrongBowlerSheet match={m} onClose={() => setPanel(null)} onSave={(n) => { put(n); useStore.setState({ redo: [] }); }} />}
       {panel === "left" && <PlayerLeftSheet match={m} onClose={() => setPanel(null)}
         onSave={(n, id) => { put(n); useStore.setState({ redo: [] }); if (n.status === "live" && id === inn.bowler && !solo) setPickBowler(true); }} />}
       {panel === "turf" && <TurfSheet end={turf} onClose={() => setPanel(null)} onSet={(end) => { if (end) track(EV.turf_timer_set, { minutes: Math.round((end - Date.now()) / 60000) }); setPrefs(m.id, { turfEnd: end }); }} />}
       {more && (
         <Sheet title="Quick options" onClose={() => setMore(false)}>
-          <View style={{ borderTopWidth: 1, borderTopColor: HAIR }}>
+          <View style={{ borderTopWidth: 1, borderTopColor: C.line }}>
             <Row onPress={closeMore(() => setPickBowler(true))}>Change bowler</Row>
+            {!solo && E.replaceBatterOptions(m).length > 0 && <Row onPress={closeMore(() => setPanel("wrongBat"))}>Wrong batter picked</Row>}
+            {!solo && E.replaceBowlerOptions(m).length > 0 && <Row onPress={closeMore(() => setPanel("wrongBowl"))}>Wrong bowler picked</Row>}
             {!inn.superOver && !test && !solo && <Row onPress={closeMore(() => setOversOpen(true))}>Change overs (<Num style={tw`text-[15px] text-fg`}>{inn.overs}</Num>)</Row>}
             {canRain && <Row onPress={closeMore(() => setRainOpen(true))}>{`Rain rule${m.revisedTarget ? ` (target ${m.revisedTarget})` : ""}`}</Row>}
             {!solo && <Row onPress={closeMore(() => setRetireOpen(true))}>Retire a batter</Row>}
@@ -682,8 +683,8 @@ export default function Live() {
             {test && <Row onPress={closeMore(() => setStopping(true))}>Stop the match, call it a draw</Row>}
             {french && <Row onPress={closeMore(() => setPanel("frenchStop"))}>Stop, most runs wins</Row>}
           </View>
-          <Txt style={[LBL, tw`mt-5 mb-1`]}>Match day</Txt>
-          <View style={{ borderTopWidth: 1, borderTopColor: HAIR }}>
+          <Txt style={[lbl(), tw`mt-5 mb-1`]}>Match day</Txt>
+          <View style={{ borderTopWidth: 1, borderTopColor: C.line }}>
             <Row onPress={closeMore(() => setPanel("lost"))}>Ball lost</Row>
             {!solo && <Row onPress={closeMore(() => setPanel("penalty"))}>Penalty runs</Row>}
             <Row onPress={closeMore(() => setPanel("add"))}>Add a player</Row>
@@ -693,7 +694,7 @@ export default function Live() {
             <Row onPress={closeMore(() => setPanel("rules"))}>Rules</Row>
             <Row onPress={closeMore(() => setPanel("log"))}>Change log</Row>
           </View>
-          <Txt style={[LBL, tw`mt-5`]}>On this phone</Txt>
+          <Txt style={[lbl(), tw`mt-5`]}>On this phone</Txt>
           <Toggle on={!!prefs.wagon} set={(v) => { if (v) track(EV.wagon_wheel_on); setPrefs(m.id, { wagon: v }); }} label="Wagon wheel" hint="Tap where each shot went." />
           <Toggle on={!!prefs.speak} set={(v) => { if (v) track(EV.commentary_on); setPrefs(m.id, { speak: v }); }} label="Spoken commentary" hint={mic ? "Quiet while the mic is on, so it doesn't score itself." : "Says each ball out loud."} />
           <Toggle on={sound} set={(v) => { if (v) track(EV.sound_on); setSound(v); }} label="Sound effects" hint={mic ? "Quiet while the mic is on." : "A bat sound on 4 and 6, a wicket sound on Out."} />
@@ -723,7 +724,7 @@ function ShareSheet({ match: m, onClose }: { match: Match; onClose: () => void }
   return (
     <Sheet title="You're live" onClose={onClose}>
       <View style={tw`items-center rounded-[22px] border border-line bg-panel p-5`}>
-        <Txt style={LBL}>Match code</Txt>
+        <Txt style={lbl()}>Match code</Txt>
         <Num selectable style={[tw`mt-1 text-[48px] text-sun`, { letterSpacing: 8, lineHeight: 56 }]}>{m.live}</Num>
         <Txt selectable style={tw`mt-1 text-center text-xs text-teal`}>{link}</Txt>
       </View>
@@ -782,9 +783,9 @@ function turnEnd(m: Match, idx: number) {
 
 /** Solo: a small outlined fact under the score, lime when the turn is nearly over, red on the last life. */
 function StatChip({ icon: I, tone, children }: { icon: LucideIcon; tone: "plain" | "sun" | "out"; children: ReactNode }) {
-  const line = tone === "sun" ? C.sun : tone === "out" ? OUT_LINE : C.line, ink = tone === "sun" ? C.sun : tone === "out" ? C.out : C.teal;
+  const line = tone === "sun" ? C.sun : tone === "out" ? C.outLine : C.line, ink = tone === "sun" ? C.sun : tone === "out" ? C.out : C.teal;
   return (
-    <View style={[tw`flex-row items-center gap-1.5 rounded-full border px-3 py-1.5`, { borderColor: line, backgroundColor: tone === "out" ? OUT_BG : C.panel }]}>
+    <View style={[tw`flex-row items-center gap-1.5 rounded-full border px-3 py-1.5`, { borderColor: line, backgroundColor: tone === "out" ? C.outBg : C.panel }]}>
       <I size={14} color={ink} strokeWidth={2.2} />
       <Txt style={[tw`text-[13px] font-medium`, { color: tone === "plain" ? C.fg : ink }]}>{children}</Txt>
     </View>
@@ -798,7 +799,7 @@ function SoloStrip({ match: m, batting, next }: { match: Match; batting: string;
     <Card style={[tw`mt-3`, { paddingVertical: 2, paddingHorizontal: 14 }]}>
       <View style={tw`flex-row`}>
         {rows.map((r, i) => (
-          <View key={r.id} style={[tw`flex-1 py-2.5`, i > 0 && { borderLeftWidth: 1, borderLeftColor: HAIR, paddingLeft: 10 }]}>
+          <View key={r.id} style={[tw`flex-1 py-2.5`, i > 0 && { borderLeftWidth: 1, borderLeftColor: C.line, paddingLeft: 10 }]}>
             <View style={tw`flex-row items-center gap-1.5`}>
               {r.id === batting ? <View accessibilityLabel="Batting" style={tw`h-1.5 w-1.5 rounded-full bg-sun`} /> : <Num style={[tw`text-[11px] text-mute`, { fontWeight: "500" }]}>{i + 1}</Num>}
               <Txt style={tw`flex-1 text-[13px] ${r.id === batting ? "font-semibold text-fg" : "text-teal"}`} numberOfLines={1}>{r.name}</Txt>
@@ -807,7 +808,7 @@ function SoloStrip({ match: m, batting, next }: { match: Match; batting: string;
           </View>
         ))}
       </View>
-      <View style={[tw`flex-row items-center py-2.5`, { borderTopWidth: 1, borderTopColor: HAIR }]}>
+      <View style={[tw`flex-row items-center py-2.5`, { borderTopWidth: 1, borderTopColor: C.line }]}>
         {next
           ? <Txt style={tw`text-[13px] text-mute`}>Up next: <Txt style={tw`font-semibold text-fg`}>{E.playerName(m, next)}</Txt></Txt>
           : <Txt style={tw`text-[13px] text-mute`}>Last turn of the match</Txt>}
@@ -847,7 +848,7 @@ function OverTrack({ over, current, bpo, title, figures, umpire, rules, onEdit, 
   return (
     <View style={tw`${fit === 2 ? "mt-2" : fit ? "mt-3" : "mt-4"}`}>
       <View style={tw`flex-row items-center justify-between gap-3`}>
-        <Txt maxFontSizeMultiplier={cap} style={[LBL, tw`flex-1`]} numberOfLines={1}>{title}</Txt>
+        <Txt maxFontSizeMultiplier={cap} style={[lbl(), tw`flex-1`]} numberOfLines={1}>{title}</Txt>
         <Num maxFontSizeMultiplier={cap} style={[tw`text-[12px] text-teal`, { fontWeight: "500" }]}>{runs} run{runs === 1 ? "" : "s"} <Num maxFontSizeMultiplier={cap} style={[tw`text-[12px] text-mute`, { fontWeight: "500" }]}>· {figures}</Num></Num>
       </View>
       {!!umpire && <Txt style={tw`mt-1 text-[12px] text-mute`}>Umpire this over: <Txt style={tw`font-medium text-fg`}>{umpire}</Txt></Txt>}
@@ -855,7 +856,7 @@ function OverTrack({ over, current, bpo, title, figures, umpire, rules, onEdit, 
         {over.map((b, i) => <BallChip key={i} b={b} size={CHIP} hitSlop={7} onPress={onEdit ? () => onEdit(i) : undefined} label={ballChipLabel(b, i + 1, !!onEdit)} />)}
         {Array.from({ length: open }, (_, i) => (
           <View key={`s${i}`} style={[{ width: CHIP, height: CHIP, borderRadius: CHIP, borderWidth: 1.5 },
-            i === 0 ? { borderColor: C.sun, backgroundColor: "rgba(255,138,61,0.08)", shadowColor: C.sun, shadowOpacity: 0.5, shadowRadius: 6, shadowOffset: { width: 0, height: 0 } }
+            i === 0 ? { borderColor: C.sun, backgroundColor: C.sunSoft, shadowColor: C.sun, shadowOpacity: 0.5, shadowRadius: 6, shadowOffset: { width: 0, height: 0 } }
               : { borderColor: C.line }]} />
         ))}
       </ScrollView>
@@ -867,7 +868,7 @@ function MicButton({ on, onPress }: { on: boolean; onPress: () => void }) {
   return (
     <Press onPress={onPress} accessibilityLabel="Score by voice" accessibilityState={{ checked: on }}
       style={{ width: 38, height: 38, borderRadius: 38, alignItems: "center", justifyContent: "center",
-        backgroundColor: on ? OUT_BG : C.sun, borderWidth: on ? 1 : 0, borderColor: OUT_LINE }}>
+        backgroundColor: on ? C.outBg : C.sun, borderWidth: on ? 1 : 0, borderColor: C.outLine }}>
       {on ? <MicOff size={18} color={C.out} strokeWidth={2.2} /> : <Mic size={18} color={C.ink} strokeWidth={2.2} />}
       {on && <View style={tw`absolute -right-0.5 -top-0.5`}><Pulse /></View>}
     </Press>
@@ -883,7 +884,7 @@ function ExtraPill({ label, onPress, active, disabled, num, flex = 1, a11y, mark
   const color = active ? C.ink : C.teal;
   return (
     <Press onPress={onPress} disabled={disabled} accessibilityLabel={a11y ?? label} accessibilityState={{ selected: !!active, disabled: !!disabled }}
-      style={[{ flexGrow: flex, flexShrink: 1, flexBasis: "auto", minWidth: num ? 46 : 44, minHeight: 40, borderRadius: 99, borderWidth: 1, borderColor: active ? C.sun : KEY_LINE, backgroundColor: active ? C.sun : C.key,
+      style={[{ flexGrow: flex, flexShrink: 1, flexBasis: "auto", minWidth: num ? 46 : 44, minHeight: 40, borderRadius: 99, borderWidth: 1, borderColor: active ? C.sun : C.keyLine, backgroundColor: active ? C.sun : C.key,
         alignItems: "center", justifyContent: "center", paddingHorizontal: 10 }, active && { opacity: 1 },
         mark === "glow" && { borderColor: C.sun, borderWidth: 2, paddingHorizontal: 9 }, mark === "dim" && !active && !disabled && { opacity: 0.4 }]}>
       {num
@@ -894,19 +895,19 @@ function ExtraPill({ label, onPress, active, disabled, num, flex = 1, a11y, mark
 }
 
 type KeyKind = "plain" | "four" | "six" | "out" | "icon";
-const KEY_LOOK: Record<KeyKind, { bg: string; line: string; fg: string }> = {
-  plain: { bg: KEY_FILL, line: KEY_LINE, fg: C.fg },
-  four: { bg: KEY_FILL, line: KEY_LINE, fg: C.sun },
+const keyLook = (): Record<KeyKind, { bg: string; line: string; fg: string }> => ({
+  plain: { bg: C.keyFill, line: C.keyLine, fg: C.fg },
+  four: { bg: C.keyFill, line: C.keyLine, fg: C.sun },
   six: { bg: C.sun, line: C.sun, fg: C.ink },
-  out: { bg: OUT_BG, line: OUT_KEY_LINE, fg: C.out },
-  icon: { bg: KEY_FILL, line: KEY_LINE, fg: C.fg },
-};
+  out: { bg: C.outBg, line: C.outKeyLine, fg: C.out },
+  icon: { bg: C.keyFill, line: C.keyLine, fg: C.fg },
+});
 
 /** Score keys buzz from show() once the ball is in, so the press itself stays silent. */
 function Key({ label, sub, onPress, kind = "plain", haptic = false, disabled, h, a11y, mark }: {
   label: string; sub?: string; onPress: () => void; kind?: KeyKind; haptic?: boolean; disabled?: boolean; h: number; a11y?: string; mark?: Mark;
 }) {
-  const look = KEY_LOOK[kind];
+  const look = keyLook()[kind];
   return (
     <Press onPress={onPress} haptic={haptic} disabled={disabled} accessibilityLabel={a11y ?? label}
       style={[{ flex: 1, height: h, borderRadius: 18, borderWidth: 1, borderColor: look.line, backgroundColor: look.bg, alignItems: "center", justifyContent: "center", paddingHorizontal: 4 },
@@ -928,13 +929,13 @@ function Tool({ icon: I, label, onPress, disabled, on }: { icon: LucideIcon; lab
   );
 }
 
-type Panel = "ot" | "rules" | "log" | "lost" | "penalty" | "add" | "left" | "turf" | "leader" | "frenchStop";
+type Panel = "ot" | "rules" | "log" | "lost" | "penalty" | "add" | "left" | "turf" | "leader" | "frenchStop" | "wrongBat" | "wrongBowl";
 const NO_PREFS: LivePrefs = {};
 
 /** Hairline list row for sheets. */
 function Row({ children, onPress, accent }: { children: ReactNode; onPress: () => void; accent?: boolean }) {
   return (
-    <Press onPress={onPress} style={[tw`min-h-12 flex-row items-center gap-3 py-3`, { borderBottomWidth: 1, borderBottomColor: HAIR }]}>
+    <Press onPress={onPress} style={[tw`min-h-12 flex-row items-center gap-3 py-3`, { borderBottomWidth: 1, borderBottomColor: C.line }]}>
       <Txt style={tw`flex-1 text-[15px] ${accent ? "font-semibold text-sun" : "text-fg"}`}>{children}</Txt>
       <ChevronRight size={18} color={C.mute} strokeWidth={2} />
     </Press>

@@ -1331,3 +1331,66 @@ export function eveningTally(matches: Match[], m: Match): Tally {
   }
   return { played, drawn, wins: [...wins.entries()].map(([name, w]) => ({ name, wins: w })).sort((x, y) => y.wins - x.wins) };
 }
+
+/** Who can take a batter's place after a wrong pick: teammates who haven't come in yet and haven't gone home. */
+export function replaceBatterOptions(m: Match): Player[] {
+  const idx = m.innings.length - 1, inn = m.innings[idx];
+  if (!inn || m.status !== "live" || isSolo(m) || inn.pairs) return [];
+  const st = replay(m, idx);
+  return m.teams[inn.bat].players.filter((p) => !st.bat.has(p.id) && !hasLeft(m, p.id) && p.id !== inn.bowler);
+}
+
+/**
+ * The wrong batter was picked: `newId` takes `oldId`'s place in this innings as if they had walked in instead,
+ * so anything `oldId` scored here goes to `newId`. Only for someone at the crease, and someone yet to bat.
+ */
+export function replaceBatter(m: Match, oldId: string, newId: string): Match {
+  const idx = m.innings.length - 1, inn = m.innings[idx];
+  if (!inn || oldId === newId) return m;
+  const st = replay(m, idx);
+  if (oldId !== st.striker && oldId !== st.nonStriker) return m;
+  if (!replaceBatterOptions(m).some((p) => p.id === newId)) return m;
+  const n = clone(m), ni = n.innings[idx], swap = (id: string) => (id === oldId ? newId : id);
+  ni.striker = swap(ni.striker);
+  if (ni.nonStriker) ni.nonStriker = swap(ni.nonStriker);
+  for (const e of ni.events) {
+    if (e.t === "retire" && e.newId) e.newId = swap(e.newId);
+    if (e.t === "lost" && e.striker) e.striker = swap(e.striker);
+    if (e.t === "ball" && e.wicket) {
+      if (e.wicket.newId) e.wicket.newId = swap(e.wicket.newId);
+      if (e.wicket.outId) e.wicket.outId = swap(e.wicket.outId);
+    }
+  }
+  return settle(n);
+}
+
+/** The over whose bowler "wrong bowler" corrects: the one with the latest ball in it, or null before any ball. */
+function fixOver(m: Match, idx: number): { over: number; bowler: string; prev: string | null } | null {
+  const st = replay(m, idx), balls = st.feed.filter((f) => f.ev.t === "ball"), last = balls[balls.length - 1];
+  if (!last || last.ev.t !== "ball") return null;
+  const before = balls.filter((f) => f.over === last.over - 1), prevBall = before[before.length - 1];
+  return { over: last.over, bowler: last.ev.bowler, prev: prevBall?.ev.t === "ball" ? prevBall.ev.bowler : null };
+}
+
+/** Who can be named as the real bowler of the latest over: the fielding side, minus the last over's bowler. */
+export function replaceBowlerOptions(m: Match): Player[] {
+  const idx = m.innings.length - 1, inn = m.innings[idx];
+  if (!inn || m.status !== "live" || isSolo(m)) return [];
+  const f = fixOver(m, idx);
+  if (!f) return [];
+  const st = replay(m, idx), team = activeTeam(m, otherSide(inn.bat)).players;
+  return team.filter((p) => p.id !== f.bowler && p.id !== st.striker && p.id !== st.nonStriker && (p.id !== f.prev || team.length <= 2));
+}
+
+/** The wrong bowler was picked: every ball they bowled in the latest over goes to `newId`, and `newId` carries on. */
+export function replaceBowler(m: Match, newId: string): Match {
+  const idx = m.innings.length - 1;
+  if (!replaceBowlerOptions(m).some((p) => p.id === newId)) return m;
+  const f = fixOver(m, idx)!, st = replay(m, idx), n = clone(m), ni = n.innings[idx];
+  for (const x of st.feed) {
+    const e = ni.events[x.evIdx];
+    if (x.over === f.over && (e.t === "ball" || e.t === "lost") && e.bowler === f.bowler) e.bowler = newId;
+  }
+  if (ni.bowler === f.bowler) ni.bowler = newId;
+  return settle(n);
+}

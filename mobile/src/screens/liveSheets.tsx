@@ -11,17 +11,14 @@ import { playerPool } from "@shared/stats";
 import { suggestNames } from "@shared/nameSuggest";
 import { C, GhostButton, Num, Pill, Press, PrimaryButton, Segmented, Sheet, Stepper, Toggle, Txt, tw } from "@/ui/ui";
 
-const HAIR = "#24242d";
 /** Edges of controls on the keypad panel: about 3:1 against it so they still read in sunlight. */
-export const KEY_LINE = "#60606e";
-const OUT_BG = "#2b1311", OUT_LINE = "#4a1f1a";
 const time = (t: number) => new Date(t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 
 /** Small outlined chip for the controls that sit above the extras row; lime when on. */
 export function Chip({ on, onPress, children, a11y }: { on?: boolean; onPress: () => void; children: ReactNode; a11y?: string }) {
   return (
     <Press onPress={onPress} accessibilityLabel={a11y} accessibilityState={{ selected: !!on }}
-      style={{ minHeight: 36, borderRadius: 99, borderWidth: 1, borderColor: on ? C.sun : KEY_LINE, backgroundColor: on ? C.sun : "transparent",
+      style={{ minHeight: 36, borderRadius: 99, borderWidth: 1, borderColor: on ? C.sun : C.keyLine, backgroundColor: on ? C.sun : "transparent",
         paddingHorizontal: 14, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 4 }}>
       {typeof children === "string" ? <Txt style={{ fontSize: 12, fontWeight: on ? "600" : "500", color: on ? C.ink : C.teal }} numberOfLines={1} maxFontSizeMultiplier={1.3}>{children}</Txt> : children}
     </Press>
@@ -113,9 +110,9 @@ export function PairsStrip({ match: m, idx }: { match: Match; idx: number }) {
         This pair <Num style={n}>{p.runs}</Num> run{p.runs === 1 ? "" : "s"}, <Num style={n}>{p.outs}</Num> out · <Num style={tw`text-[13px] text-teal`}>{p.ballsLeft}</Num> ball{p.ballsLeft === 1 ? "" : "s"} left for them
       </Txt>
       {p.standings.length > 1 && (
-        <View style={[tw`flex-row`, { borderTopWidth: 1, borderTopColor: HAIR }]}>
+        <View style={[tw`flex-row`, { borderTopWidth: 1, borderTopColor: C.line }]}>
           {p.standings.slice(0, 3).map((r, i) => (
-            <View key={r.names} style={[tw`flex-1 py-2.5`, i > 0 && { borderLeftWidth: 1, borderLeftColor: HAIR, paddingLeft: 10 }]}>
+            <View key={r.names} style={[tw`flex-1 py-2.5`, i > 0 && { borderLeftWidth: 1, borderLeftColor: C.line, paddingLeft: 10 }]}>
               <View style={tw`flex-row items-center gap-1.5`}>
                 <Num style={[tw`text-[11px] ${i === 0 ? "text-sun" : "text-mute"}`, { fontWeight: "500" }]}>{i + 1}</Num>
                 <Txt style={tw`flex-1 text-[12px] text-teal`} numberOfLines={1}>{r.names}</Txt>
@@ -135,8 +132,8 @@ export function RulesSheet({ match: m, onSave, onClose }: { match: Match; onSave
   if (changing) return <ChangeRules match={m} onSave={onSave} onClose={() => setChanging(false)} />;
   return (
     <Sheet title="Rules" onClose={onClose}>
-      <View style={{ borderTopWidth: 1, borderTopColor: HAIR }}>
-        {E.rulesCard(m).map((l) => <Txt key={l} style={[tw`py-2.5 text-[15px] text-fg`, { borderBottomWidth: 1, borderBottomColor: HAIR }]}>{l}</Txt>)}
+      <View style={{ borderTopWidth: 1, borderTopColor: C.line }}>
+        {E.rulesCard(m).map((l) => <Txt key={l} style={[tw`py-2.5 text-[15px] text-fg`, { borderBottomWidth: 1, borderBottomColor: C.line }]}>{l}</Txt>)}
       </View>
       {m.status === "live" && <View style={tw`mt-5`}><GhostButton onPress={() => setChanging(true)}>Change a rule</GhostButton></View>}
     </Sheet>
@@ -168,7 +165,7 @@ function ChangeRules({ match: m, onSave, onClose }: { match: Match; onSave: (m: 
       {fields.map((f) => {
         const v = K.fieldValue(m, f, draft), set = (x: boolean | number | string) => setDraft((d) => K.setField(d, f, x));
         return (
-          <View key={f.key} style={{ borderBottomWidth: 1, borderBottomColor: HAIR }}>
+          <View key={f.key} style={{ borderBottomWidth: 1, borderBottomColor: C.line }}>
             {f.kind === "toggle" ? <Toggle on={!!v} set={set} label={f.label} />
               : f.kind === "number" ? (
                 <View style={tw`flex-row items-center gap-3 py-2.5`}>
@@ -201,7 +198,7 @@ function ChangeRules({ match: m, onSave, onClose }: { match: Match; onSave: (m: 
 export function ChangeLogSheet({ match: m, onClose }: { match: Match; onClose: () => void }) {
   const edits = E.changeLog(m), rules = E.ruleChanges(m);
   const names = (ids: string[]) => ids.map((id) => E.playerName(m, id)).join(" and ");
-  const row = { borderBottomWidth: 1, borderBottomColor: HAIR, paddingVertical: 10 };
+  const row = { borderBottomWidth: 1, borderBottomColor: C.line, paddingVertical: 10 };
   return (
     <Sheet title="Change log" onClose={onClose}>
       {!edits.length && !rules.length && <Txt style={tw`text-sm text-mute`}>Nothing has been changed yet.</Txt>}
@@ -322,7 +319,7 @@ export function TurfChip({ end, onPress, onAlert }: { end: number; onPress: () =
   const ink = tone === "out" ? C.out : tone === "sun" ? C.sun : C.teal;
   return (
     <Press onPress={onPress} accessibilityLabel="Turf timer"
-      style={[tw`flex-row items-center gap-1.5 rounded-full border px-3 py-1`, { borderColor: tone === "out" ? OUT_LINE : tone === "sun" ? C.sun : C.line, backgroundColor: tone === "out" ? OUT_BG : C.panel }]}>
+      style={[tw`flex-row items-center gap-1.5 rounded-full border px-3 py-1`, { borderColor: tone === "out" ? C.outLine : tone === "sun" ? C.sun : C.line, backgroundColor: tone === "out" ? C.outBg : C.panel }]}>
       <Timer size={12} color={ink} strokeWidth={2.2} />
       {left > 0 ? <Txt style={[tw`text-[12px]`, { color: ink }]}><Num style={[tw`text-[12px]`, { color: tone === "plain" ? C.fg : ink }]}>{K.clock(left)}</Num> left</Txt>
         : <Txt style={[tw`text-[12px] font-semibold`, { color: ink }]}>Time's up</Txt>}
@@ -376,6 +373,39 @@ export function RenameSheet({ match: m, id, onSave, onClose }: { match: Match; i
           </View>
         </>}
       </>}
+    </Sheet>
+  );
+}
+
+/** Picked the wrong batter: put the right one in their place, keeping the balls already played. */
+export function WrongBatterSheet({ match: m, onSave, onClose }: { match: Match; onSave: (m: Match) => void; onClose: () => void }) {
+  const st = E.replay(m, m.innings.length - 1);
+  const atCrease = [st.striker, st.nonStriker].filter((x): x is string => !!x);
+  const [out, setOut] = useState<string | null>(atCrease.length === 1 ? atCrease[0] : null);
+  const [inId, setIn] = useState<string | null>(null);
+  const options = E.replaceBatterOptions(m), faced = out ? st.bat.get(out)?.balls ?? 0 : 0;
+  return (
+    <Sheet title="Wrong batter" onClose={onClose}
+      footer={<PrimaryButton disabled={!out || !inId} onPress={() => { onSave(E.replaceBatter(m, out!, inId!)); onClose(); }}>
+        {out && inId ? `${E.playerName(m, inId)} in for ${E.playerName(m, out)}` : "Pick both players"}</PrimaryButton>}>
+      <Label>Picked by mistake</Label>
+      <PlayerPick players={atCrease.map((id) => ({ id, name: E.playerName(m, id) }))} value={out} set={setOut} />
+      <View style={tw`mt-4`}><Label>Who is really batting</Label></View>
+      {options.length ? <PlayerPick players={options} value={inId} set={setIn} /> : <Note>Everyone else has batted. Add a player first from Quick options.</Note>}
+      {out && faced > 0 && <Note>{`The ${faced} ball${faced === 1 ? "" : "s"} ${E.playerName(m, out)} faced go to the new batter.`}</Note>}
+    </Sheet>
+  );
+}
+
+/** Picked the wrong bowler: the balls of the latest over go to the right one, who carries on. */
+export function WrongBowlerSheet({ match: m, onSave, onClose }: { match: Match; onSave: (m: Match) => void; onClose: () => void }) {
+  const [id, setId] = useState<string | null>(null);
+  const options = E.replaceBowlerOptions(m);
+  return (
+    <Sheet title="Wrong bowler" onClose={onClose}
+      footer={<PrimaryButton disabled={!id} onPress={() => { onSave(E.replaceBowler(m, id!)); onClose(); }}>{id ? `${E.playerName(m, id)} bowled this over` : "Pick who really bowled"}</PrimaryButton>}>
+      <Txt style={tw`mb-3 text-sm text-mute`}>The balls of the latest over move to the right bowler. Use Change bowler instead if the bowler changed mid-over.</Txt>
+      {options.length ? <PlayerPick players={options} value={id} set={setId} /> : <Note>Bowl a ball first.</Note>}
     </Sheet>
   );
 }

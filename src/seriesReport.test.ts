@@ -84,6 +84,20 @@ describe("series summary across matches", () => {
     expect(t).toContain("play.google.com");
   });
 
+  it("a player who switches sides between matches keeps one line for the series", () => {
+    // Match 1: Jaddu sits in Gali's side. Match 2: teams reshuffled, Jaddu plays for the other side.
+    const swap = (s2: Series, at: number) => {
+      const A = team("A", ["Rohit", "Jaddu"]), B = team("B", ["Bumrah", "Shami"]);
+      let m = newMatch([A, B], s2.rules); m.series = { id: s2.id }; m.createdAt = at;
+      m = play(startInnings(m, A.players[0].id, A.players[1].id, B.players[0].id), [r(1), r(1), r(1), r(1), r(1), r(1)]);
+      return play(startInnings(m, B.players[0].id, B.players[1].id, A.players[1].id), [r(0), r(0), r(0), r(0), r(0), r(0)]);
+    };
+    const jaddu = seriesPlayers(s, [m1, swap(s, 9)]).filter((p) => p.name === "Jaddu");
+    expect(jaddu).toHaveLength(1);
+    expect(jaddu[0].matches).toBe(1);   // match 1 he neither batted nor bowled
+    expect(jaddu[0].legal).toBe(6);
+  });
+
   it("doesn't repeat the teams when the series is named after them", () => {
     const named = newSeries("Mohalla XI v Gali Boys", "a", "b", 3, rules);
     expect(seriesText(named, [], names).match(/Mohalla XI v Gali Boys/g)).toHaveLength(1);
