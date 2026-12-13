@@ -163,7 +163,6 @@ export default function Home() {
         ))}
         {done.length > 0 && (
           // Same site as /cards/, so Gully Cards reads these matches straight from this phone.
-          <a href="/cards/" className="press flex min-h-12 w-full items-center justify-center rounded-2xl border-2 border-line bg-panel font-semibold text-teal">Rate your squad: player cards from these matches</a>
         )}
         <InstallCard />
         {tip && (
