@@ -653,4 +653,3 @@ function greedy(r: number[], seed: number): boolean[] {
   }
   return inA;
 }
-Structuring clear copy-paste instructions
