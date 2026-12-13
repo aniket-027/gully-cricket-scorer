@@ -187,3 +187,26 @@ export const useMatch = () => {
   const { matches, viewId } = useStore();
   return matches.find((m) => m.id === viewId) ?? null;
 };
+// Auto-load shared public/backup.json whenever a newer backup is uploaded
+(async () => {
+  try {
+    const res = await fetch(`${import.meta.env.BASE_URL}backup.json?t=${Date.now()}`);
+    if (!res.ok) return;
+    const data = await res.json();
+    const savedAt = String(data.savedAt ?? "");
+    if (!savedAt || localStorage.getItem("gully-backup-savedAt") === savedAt) return;
+
+    useStore.setState({
+      matches: data.matches ?? [],
+      teams: data.teams ?? [],
+      cups: data.cups ?? [],
+      series: data.series ?? [],
+      infos: data.infos ?? {},
+      groups: data.groups ?? [],
+      kitty: data.kitty ?? emptyKitty(),
+    });
+    localStorage.setItem("gully-backup-savedAt", savedAt);
+  } catch {
+    // Offline or no backup.json present — keep local data
+  }
+})();
