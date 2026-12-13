@@ -1,9 +1,12 @@
 import * as E from "../../engine/engine";
 import type { Match } from "../../engine/types";
 import {
-  bestPlayer, busiestDuel, careerSpeed, finished, ranking, hallOfShame, milestones, overview, playerStreaks, records, teamStreaks,
+  bestPlayer, busiestDuel, careerSpeed, careerWicketSpeed, finished, ranking, hallOfShame, milestones, overview, playerStreaks, records, teamStreaks,
   type HallOfShame, type MilestoneKind, type PlayerMilestones, type Rated, type Rec, type Records, type ShameRow, type SpeedBoard,
 } from "../../records";
+import { seriesMatches, seriesScore, type Series } from "../../engine/series";
+import { playerOfTheMatch } from "../../mvp";
+import { playerOfTheSeries, seriesPlayers } from "../../seriesReport";
 import { leaders, type Fmt } from "../../stats";
 import { skillScore, tierOf } from "../../playerCard";
 import { playFooter } from "../../playStore";
@@ -122,21 +125,56 @@ export function bestWhy(matches: Match[], fmt: Fmt, best: Rated): string {
   return `Rating ${best.rating}: ${list} in ${plural(l.matches, "match", "matches")}`;
 }
 
-export type TopMetric = "rating" | "runs" | "wickets" | "sixes";
+export type TopMetric = "rating" | "runs" | "wickets" | "sixes" | "potm" | "pots";
 
 export const TOP_METRICS: { v: TopMetric; label: string }[] = [
-  { v: "rating", label: "Rating" }, { v: "runs", label: "Runs" }, { v: "wickets", label: "Wickets" }, { v: "sixes", label: "Sixes" },
+  { v: "rating", label: "Rating" }, { v: "runs", label: "Runs" }, { v: "wickets", label: "Wickets" },
+  { v: "sixes", label: "Sixes" }, { v: "potm", label: "POTM" }, { v: "pots", label: "POTS" },
 ];
 
 export interface TopRow { rank: number; name: string; value: number; sub: string }
 
 /** Ranked players for one metric, best first. Rating is the player card score, the rest are career totals. */
-export function topList(matches: Match[], fmt: Fmt, metric: TopMetric, n = 8): TopRow[] {
+export function topList(matches: Match[], fmt: Fmt, metric: TopMetric, n = 8, series: Series[] = []): TopRow[] {
   if (metric === "rating") {
     return ranking(matches, fmt, 1).slice(0, n).map((r, i) => {
       const score = skillScore(r.rating);
       return { rank: i + 1, name: r.name, value: score, sub: `${tierOf(score)}, ${plural(r.matches, "match", "matches")}` };
     });
+  }
+  if (metric === "potm") {
+    const counts = new Map<string, { name: string; value: number }>();
+    for (const m of finished(matches, fmt)) {
+      const p = playerOfTheMatch(m);
+      if (!p) continue;
+      const k = p.name.trim().toLowerCase();
+      const cur = counts.get(k) ?? { name: p.name, value: 0 };
+      cur.value += 1;
+      counts.set(k, cur);
+    }
+    return [...counts.values()]
+      .sort((a, b) => b.value - a.value || a.name.localeCompare(b.name))
+      .slice(0, n)
+      .map((l, i) => ({ rank: i + 1, name: l.name, value: l.value, sub: plural(l.value, "award") }));
+  }
+  if (metric === "pots") {
+    const counts = new Map<string, { name: string; value: number }>();
+    const fmtMatches = finished(matches, fmt);
+    for (const s of series) {
+      if (!seriesScore(s, matches).done) continue;
+      const sMatches = seriesMatches(s, fmtMatches);
+      if (!sMatches.length) continue;
+      const p = playerOfTheSeries(s, sMatches);
+      if (!p) continue;
+      const k = p.name.trim().toLowerCase();
+      const cur = counts.get(k) ?? { name: p.name, value: 0 };
+      cur.value += 1;
+      counts.set(k, cur);
+    }
+    return [...counts.values()]
+      .sort((a, b) => b.value - a.value || a.name.localeCompare(b.name))
+      .slice(0, n)
+      .map((l, i) => ({ rank: i + 1, name: l.name, value: l.value, sub: plural(l.value, "series", "series") }));
   }
   return leaders(matches.filter((m) => m.status === "done"), fmt)
     .map((l) => ({ name: l.name, value: l[metric], matches: l.matches }))
@@ -144,6 +182,36 @@ export function topList(matches: Match[], fmt: Fmt, metric: TopMetric, n = 8): T
     .sort((a, b) => b.value - a.value || a.matches - b.matches || a.name.localeCompare(b.name))
     .slice(0, n)
     .map((l, i) => ({ rank: i + 1, name: l.name, value: l.value, sub: plural(l.matches, "match", "matches") }));
+}
+
+export interface SeriesRecordTile { title: string; big: string; detail: string; who: string; seriesId: string; player?: string }
+
+/** All-time series records across ended series only: most individual runs and highest total runs in a series. */
+export function seriesRecords(series: Series[], matches: Match[], fmt: Fmt): SeriesRecordTile[] {
+  const fmtMatches = finished(matches, fmt);
+  let bestInd: { runs: number; balls: number; name: string; seriesName: string; seriesId: string } | null = null;
+  let bestTot: { runs: number; games: number; seriesName: string; seriesId: string } | null = null;
+
+  for (const s of series) {
+    if (!seriesScore(s, matches).done) continue;
+    const sMatches = seriesMatches(s, fmtMatches);
+    if (!sMatches.length) continue;
+
+    let total = 0;
+    for (const m of sMatches) m.innings.forEach((_, i) => { total += E.replay(m, i).runs; });
+    if (!bestTot || total > bestTot.runs) bestTot = { runs: total, games: sMatches.length, seriesName: s.name, seriesId: s.id };
+
+    for (const p of seriesPlayers(s, sMatches)) {
+      if (p.runs > 0 && (!bestInd || p.runs > bestInd.runs || (p.runs === bestInd.runs && p.balls < bestInd.balls))) {
+        bestInd = { runs: p.runs, balls: p.balls, name: p.name, seriesName: s.name, seriesId: s.id };
+      }
+    }
+  }
+
+  const out: SeriesRecordTile[] = [];
+  if (bestInd) out.push({ title: "Most runs in a series", big: String(bestInd.runs), detail: `${bestInd.balls} balls · ${bestInd.seriesName}`, who: bestInd.name, seriesId: bestInd.seriesId, player: bestInd.name });
+  if (bestTot) out.push({ title: "Highest-scoring series", big: String(bestTot.runs), detail: `${plural(bestTot.games, "match", "matches")}`, who: bestTot.seriesName, seriesId: bestTot.seriesId });
+  return out;
 }
 
 export interface HeroPick { key: "best" | "highestScore" | "bestBowling" | "fastest"; label: string; big: string; who: string; matchId?: string; player?: string }
@@ -194,10 +262,12 @@ export function shareSummary(s: Summary): string {
 }
 
 /** Everything the book shows for one format. Memoise it on matches, teams and format. */
-export function bookData(matches: Match[], teams: { name: string }[], fmt: Fmt) {
-  const speed = careerSpeed(matches, fmt), o = overview(matches, fmt), best = bestPlayer(matches, fmt), rec = records(matches, fmt), ms = milestones(matches, fmt);
+export function bookData(matches: Match[], teams: { name: string }[], fmt: Fmt, series: Series[] = []) {
+  const speed = careerSpeed(matches, fmt), wicketSpeed = careerWicketSpeed(matches, fmt);
+  const o = overview(matches, fmt), best = bestPlayer(matches, fmt), rec = records(matches, fmt), ms = milestones(matches, fmt);
   return {
-    o, speed, tops: Object.fromEntries(TOP_METRICS.map((t) => [t.v, topList(matches, fmt, t.v)])) as Record<TopMetric, TopRow[]>,
+    o, speed, wicketSpeed, seriesRec: seriesRecords(series, matches, fmt),
+    tops: Object.fromEntries(TOP_METRICS.map((t) => [t.v, topList(matches, fmt, t.v, 8, series)])) as Record<TopMetric, TopRow[]>,
     heroes: heroRecords(best, rec, speed), best, why: best ? bestWhy(matches, fmt, best) : null, rec, ms, feed: milestoneFeed(ms),
     shame: hallOfShame(matches, fmt), duel: defaultDuel(matches, fmt), rival: defaultRivalry(matches, teams, fmt), players: playerStreaks(matches, fmt), teams: teamStreaks(matches, teams, fmt),
     summary: shareSummary({ fmt, played: o.played, since: o.first, runs: o.runs, sixes: o.sixes, wickets: o.wickets, ducks: o.ducks, best, records: rec }),
