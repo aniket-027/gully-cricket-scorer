@@ -6,6 +6,7 @@ import { track } from "../track";
 import { EV } from "../events";
 import { Badge, Card, ConfirmSheet, cx, Header, NotFound, PrimaryButton, Segmented, Stepper } from "../ui";
 import { MatchCard } from "./Home";
+import { seriesAwards } from "../seriesReport";
 
 const SERIES_RULES: Rules = {
   overs: 5, extraRun: true, rebowl: true, freeHit: false, lastManStands: false, oneTipCatch: false,
@@ -131,11 +132,13 @@ export function NewSeries() {
 }
 
 export function SeriesView() {
-  const { series, seriesId, matches, go, removeSeries } = useStore();
+  const { series, seriesId, matches, go, removeSeries, openPlayer } = useStore();
   const [askDel, setAskDel] = useState(false);
   const s = series.find((x) => x.id === seriesId);
   if (!s) return <NotFound what="series" />;
   const list = seriesMatches(s, matches);
+  const sc = seriesScore(s, matches);
+  const awards = seriesAwards(s, matches);
   return (
     <div className="min-h-screen pb-10">
       <Header title={s.name} back={() => { useStore.setState({ cupsTab: "series" }); go("cups"); }}>
@@ -145,6 +148,33 @@ export function SeriesView() {
         <p className="text-center text-xs text-mute">{seriesSub(s, seriesScore(s, matches))}{seriesScore(s, matches).done ? " · Ended" : ""}</p>
         <SeriesNext s={s} matches={matches} />
         <EndSeries s={s} matches={matches} />
+        {awards.length > 0 && (
+          <div className="space-y-2">
+            <p className="px-1 text-xs font-semibold text-mute">{sc.done ? "Series awards" : "Series leaders so far"}</p>
+            {awards[0]?.title === "Player of the series" && (
+              <button onClick={() => openPlayer(awards[0].name)} className="press flex w-full items-center gap-3 rounded-2xl bg-sun p-4 text-left text-ink">
+                <Badge name={awards[0].name} size={44} />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-xs font-semibold uppercase tracking-wide text-ink/70">{sc.done ? "Player of the series" : "Leading player of the series"}</span>
+                  <span className="block truncate text-lg font-extrabold">{awards[0].name}</span>
+                  <span className="block text-xs font-medium text-ink/80">{awards[0].line}</span>
+                </span>
+              </button>
+            )}
+            <div className="grid grid-cols-2 gap-2">
+              {awards.filter((a) => a.title !== "Player of the series").map((a) => (
+                <button key={a.title} onClick={() => openPlayer(a.name)} className="press flex min-w-0 flex-col rounded-2xl border border-line bg-panel p-3 text-left">
+                  <span className="text-xs font-medium text-mute">{a.title}</span>
+                  <span className="mt-1 flex items-center gap-2">
+                    <Badge name={a.name} size={22} />
+                    <span className="truncate text-sm font-bold text-fg">{a.name}</span>
+                  </span>
+                  <span className="mt-1 text-xs text-mute">{a.line}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         {list.map((m, i) => (
           <div key={m.id}>
             <p className="mb-1 px-1 text-xs font-semibold text-mute">Match {i + 1} · {rulesLabel(m.rules)}</p>
@@ -178,3 +208,4 @@ export function SeriesAfterMatch({ m }: { m: Match }) {
     </Card>
   );
 }
+Structuring clear copy-paste instructions
