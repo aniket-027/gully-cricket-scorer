@@ -261,9 +261,10 @@ export const SPEED_MARKS = [50, 100, 200, 500, 1000] as const;
 export interface SpeedRow { name: string; balls: number; innings: number; matchId: string; date: number }
 export interface SpeedBoard { runs: number; rows: SpeedRow[] }
 
-/** Fewest balls faced, over a whole career and not one innings, to reach each run mark. Top three per mark. */
+/** Fewest balls faced, over a whole career and not one innings, to reach each run mark. Auto-scales every 100 after 100. */
 export function careerSpeed(matches: Match[], fmt: Fmt, top = 3): SpeedBoard[] {
   const acc = new Map<string, { name: string; runs: number; balls: number; inns: number; hit: Map<number, SpeedRow> }>();
+  let maxRuns = 0;
   for (const m of finished(matches, fmt)) {
     deliveries(m).forEach((ds) => {
       const seen = new Set<string>();
@@ -276,13 +277,54 @@ export function careerSpeed(matches: Match[], fmt: Fmt, top = 3): SpeedBoard[] {
         if (!seen.has(low(name))) { seen.add(low(name)); a.inns += 1; }
         if (d.ball.extra !== "wd") a.balls += 1;
         a.runs += d.bat;
-        for (const t of SPEED_MARKS) if (a.runs >= t && !a.hit.has(t)) a.hit.set(t, { name: a.name, balls: a.balls, innings: a.inns, matchId: m.id, date: m.createdAt });
+        if (a.runs > maxRuns) maxRuns = a.runs;
+        if (a.runs >= 50 && !a.hit.has(50)) a.hit.set(50, { name: a.name, balls: a.balls, innings: a.inns, matchId: m.id, date: m.createdAt });
+        for (let mark = 100; mark <= a.runs; mark += 100) {
+          if (!a.hit.has(mark)) a.hit.set(mark, { name: a.name, balls: a.balls, innings: a.inns, matchId: m.id, date: m.createdAt });
+        }
       }
     });
   }
-  return SPEED_MARKS.map((runs) => ({
+  const marks: number[] = [50];
+  for (let mark = 100; mark <= Math.max(200, maxRuns); mark += 100) marks.push(mark);
+  return marks.map((runs) => ({
     runs,
     rows: [...acc.values()].flatMap((a) => a.hit.get(runs) ?? [])
+      .sort((x, y) => x.balls - y.balls || x.innings - y.innings || x.date - y.date).slice(0, top),
+  }));
+}
+
+export interface WicketSpeedBoard { wickets: number; rows: SpeedRow[] }
+
+/** Fewest legal balls bowled, over a whole career, to reach 5, 10, 15, 20... wickets. */
+export function careerWicketSpeed(matches: Match[], fmt: Fmt, top = 3): WicketSpeedBoard[] {
+  const acc = new Map<string, { name: string; wickets: number; balls: number; inns: number; hit: Map<number, SpeedRow> }>();
+  let maxW = 0;
+  for (const m of finished(matches, fmt)) {
+    deliveries(m).forEach((ds) => {
+      const seen = new Set<string>();
+      for (const d of ds) {
+        const name = E.playerName(m, d.ball.bowler);
+        if (!named(name)) continue;
+        const a = acc.get(low(name)) ?? { name, wickets: 0, balls: 0, inns: 0, hit: new Map() };
+        acc.set(low(name), a);
+        if (!seen.has(low(name))) { seen.add(low(name)); a.inns += 1; }
+        if (d.legal) a.balls += 1;
+        if (bowlerWicket(d)) {
+          a.wickets += 1;
+          if (a.wickets > maxW) maxW = a.wickets;
+          if (a.wickets % 5 === 0 && !a.hit.has(a.wickets)) {
+            a.hit.set(a.wickets, { name: a.name, balls: a.balls, innings: a.inns, matchId: m.id, date: m.createdAt });
+          }
+        }
+      }
+    });
+  }
+  const marks: number[] = [];
+  for (let w = 5; w <= maxW; w += 5) marks.push(w);
+  return marks.map((wickets) => ({
+    wickets,
+    rows: [...acc.values()].flatMap((a) => a.hit.get(wickets) ?? [])
       .sort((x, y) => x.balls - y.balls || x.innings - y.innings || x.date - y.date).slice(0, top),
   }));
 }
@@ -611,3 +653,4 @@ function greedy(r: number[], seed: number): boolean[] {
   }
   return inA;
 }
+Structuring clear copy-paste instructions
