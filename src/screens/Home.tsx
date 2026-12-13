@@ -161,9 +161,7 @@ export default function Home() {
             <SeriesNext s={s} matches={matches} />
           </Card>
         ))}
-        {done.length > 0 && (
-          // Same site as /cards/, so Gully Cards reads these matches straight from this phone.
-        )}
+       
         <InstallCard />
         {tip && (
           <a href={tip} onClick={() => track(EV.tip_open)} className="press block rounded-3xl border border-line bg-panel p-4 text-center text-sm font-semibold text-fg">Enjoying the app? Tip the developer</a>
