@@ -199,10 +199,12 @@ function Leaderboard({ d }: { d: BookData }) {
 function Fame({ d, fmt }: { d: BookData; fmt: Fmt }) {
   const { go, openPlayer } = useStore();
   const [fast, setFast] = useState(false);
+  const [fastTab, setFastTab] = useState<"runs" | "wickets">("runs");
   if (!d.o.played) return <Empty title="The book is empty" body={emptyBook(fmt)} />;
   const heroes = d.heroes.filter((h) => h.key !== "best" && h.matchId);
   const groups = recordGroups(d.rec);
   const speed = d.speed.filter((b) => b.rows.length);
+  const wicketSpeed = d.wicketSpeed.filter((b) => b.rows.length);
   return (<>
     <Leaderboard d={d} />
     {heroes.length > 0 && (
@@ -221,25 +223,51 @@ function Fame({ d, fmt }: { d: BookData; fmt: Fmt }) {
         </div>
       </div>
     ))}
-    {!groups.length && !heroes.length && <Empty title="No records yet" body="Finish a match and the first records get set. Then the fun is breaking them." />}
-    {speed.length > 0 && (<>
-      <More open={fast} set={setFast} more="Fastest to career runs" less="Hide fastest to career runs" />
-      {fast && (
-        <Card className="!p-0 overflow-hidden">
-          {speed.map((b) => (
-            <div key={b.runs} className="flex gap-3 border-t border-line px-4 py-3 first:border-0">
-              <span className="w-14 text-2xl font-extrabold text-fg tabular-nums">{b.runs}</span>
-              <div className="min-w-0 flex-1">
-                {b.rows.map((r, i) => (
-                  <div key={r.name} className="flex items-center justify-between gap-2">
-                    <button onClick={() => openPlayer(r.name)} className={cx("press min-h-9 truncate text-left text-sm", i ? "text-mute" : "font-semibold text-fg")}>{i + 1}. {r.name}</button>
-                    <button onClick={() => go("scorecard", r.matchId)} className="press min-h-9 shrink-0 text-xs text-mute tabular-nums">{r.balls} balls, {plural(r.innings, "inning")}</button>
-                  </div>
-                ))}
-              </div>
+    {d.seriesRec.length > 0 && (
+      <div>
+        <p className={cx("mb-2 px-1", label)}>Series</p>
+        <div className="grid grid-cols-2 gap-2">
+          {d.seriesRec.map((r) => (
+            <div key={r.title} className="flex min-w-0 flex-col rounded-2xl border border-line bg-panel">
+              <button onClick={() => { useStore.setState({ seriesId: r.seriesId }); go("series"); }} className="press min-w-0 px-3 pt-3 text-left">
+                <span className={cx("block", label)}>{r.title}</span>
+                <span className="block truncate text-2xl font-extrabold text-fg tabular-nums">{r.big}</span>
+                <span className="block text-xs text-mute">{r.detail}</span>
+              </button>
+              {r.player ? (
+                <button onClick={() => openPlayer(r.player!)} className="press flex min-h-11 min-w-0 items-center gap-2 px-3 pb-2 text-left">
+                  <Badge name={r.player} size={20} /><span className="truncate text-sm font-medium text-fg">{r.who}</span>
+                </button>
+              ) : <p className="truncate px-3 pb-3 pt-1 text-sm font-medium text-mute">{r.who}</p>}
             </div>
           ))}
-        </Card>
+        </div>
+      </div>
+    )}
+    {!groups.length && !heroes.length && <Empty title="No records yet" body="Finish a match and the first records get set. Then the fun is breaking them." />}
+    {(speed.length > 0 || wicketSpeed.length > 0) && (<>
+      <More open={fast} set={setFast} more="Fastest to career milestones" less="Hide fastest to career milestones" />
+      {fast && (
+        <div className="space-y-2">
+          {speed.length > 0 && wicketSpeed.length > 0 && (
+            <Segmented value={fastTab} set={setFastTab} items={[{ v: "runs", label: "Runs" }, { v: "wickets", label: "Wickets" }]} />
+          )}
+          <Card className="!p-0 overflow-hidden">
+            {(fastTab === "runs" || !wicketSpeed.length ? speed.map((b) => ({ mark: `${b.runs}`, rows: b.rows })) : wicketSpeed.map((b) => ({ mark: `${b.wickets}w`, rows: b.rows }))).map((b) => (
+              <div key={b.mark} className="flex gap-3 border-t border-line px-4 py-3 first:border-0">
+                <span className="w-14 text-2xl font-extrabold text-fg tabular-nums">{b.mark}</span>
+                <div className="min-w-0 flex-1">
+                  {b.rows.map((r, i) => (
+                    <div key={r.name} className="flex items-center justify-between gap-2">
+                      <button onClick={() => openPlayer(r.name)} className={cx("press min-h-9 truncate text-left text-sm", i ? "text-mute" : "font-semibold text-fg")}>{i + 1}. {r.name}</button>
+                      <button onClick={() => go("scorecard", r.matchId)} className="press min-h-9 shrink-0 text-xs text-mute tabular-nums">{r.balls} balls, {plural(r.innings, "inning")}</button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </Card>
+        </div>
       )}
     </>)}
   </>);
@@ -489,8 +517,8 @@ function Milestones({ d }: { d: BookData }) {
 }
 
 export default function Book() {
-  const { matches, teams, fmt, go } = useStore();
-  const d = useMemo(() => bookData(matches, teams, fmt), [matches, teams, fmt]);
+  const { matches, teams, series, fmt, go } = useStore();
+  const d = useMemo(() => bookData(matches, teams, fmt, series), [matches, teams, fmt, series]);
   const [active, setActive] = useState<Section>("fame");
   const [world, setWorld] = useState(false);
   const refs = useRef<Partial<Record<Section, HTMLElement>>>({});
