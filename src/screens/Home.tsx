@@ -27,7 +27,7 @@ export function MatchCard({ m, onHold }: { m: Match; onHold?: () => void }) {
     const i = m.innings.findIndex((inn) => inn.bat === side && !inn.superOver);
     if (i < 0) return { main: "Yet to bat", ov: "" };
     const st = E.replay(m, i);
-    return { main: `${st.runs}/${st.wickets}`, ov: ` (${E.oversText(st.legal)})` };
+    return { main: `${st.runs}/${st.wickets}`, ov: ` (${E.oversText(st.legal, st.bpo)})` };
   };
   return (
     <button onClick={() => { if (!held.current) go(live ? "live" : m.status === "done" ? "result" : "home", m.id); held.current = false; }}

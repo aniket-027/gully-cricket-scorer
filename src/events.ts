@@ -71,6 +71,8 @@ export const EV = {
   cup_create: "cup_create",
   cup_fixture_play: "cup_fixture_play",
   series_create: "series_create",
+  series_share: "series_share",
+  series_call_off: "series_call_off",
   // Gully Book
   book_section: "book_section",
   head_to_head: "head_to_head",

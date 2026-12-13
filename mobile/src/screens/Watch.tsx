@@ -214,7 +214,7 @@ function Details({ m }: { m: NonNullable<LiveState["match"]> }) {
             <View key={i} style={tw`flex-row items-center gap-3 py-2.5 ${i ? "border-t border-line" : ""}`}>
               <Badge name={m.teams[x.bat].name} size={28} kind="team" />
               <Txt numberOfLines={1} style={tw`flex-1 text-[14px] text-teal`}>{m.teams[x.bat].name}{x.superOver ? " (super over)" : ""}</Txt>
-              <Num style={tw`text-[16px] text-fg`}>{E.inningsScore(m, i)} <Num style={tw`text-[12px] text-mute`}>({E.oversText(s.legal)})</Num></Num>
+              <Num style={tw`text-[16px] text-fg`}>{E.inningsScore(m, i)} <Num style={tw`text-[12px] text-mute`}>({E.oversText(s.legal, s.bpo)})</Num></Num>
             </View>
           ))}
         </Card>

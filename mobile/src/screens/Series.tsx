@@ -5,7 +5,9 @@ import type { Match, Rules } from "@shared/engine/types";
 import { useStore } from "@/lib/store";
 import { track } from "@/lib/track";
 import { EV } from "@shared/events";
-import { Repeat } from "@/ui/icons";
+import { Repeat, Share2, Trophy } from "@/ui/icons";
+import { sendText } from "@/lib/share";
+import { seriesAwards, seriesText } from "@shared/seriesReport";
 import { Badge, C, Card, ConfirmSheet, Header, Num, Page, Press, PrimaryButton, ScoreHero, SectionTitle, Segmented, Stepper, tw, Txt, NotFound } from "@/ui/ui";
 import { MatchCard } from "./Home";
 import { TextField } from "./Teams";
@@ -25,6 +27,48 @@ export function SeriesNext({ s, matches, label = "Play next match" }: { s: Serie
   if (sc.current) return <PrimaryButton onPress={() => go("live", sc.current)}>{`Carry on match ${sc.played + 1}`}</PrimaryButton>;
   if (sc.next === null) return null;
   return <PrimaryButton onPress={() => playSeries(s.id)}>{label}</PrimaryButton>;
+}
+
+/** Player of the series and the leaders, plus a WhatsApp share of the whole series. */
+export function SeriesSummary({ s, matches }: { s: Series; matches: Match[] }) {
+  const sc = seriesScore(s, matches), names = seriesNames(s), awards = seriesAwards(s, matches);
+  if (!sc.played) return null;
+  const share = () => { track(EV.series_share, { played: sc.played, done: sc.done }); void sendText(seriesText(s, matches, names)); };
+  return (
+    <Card>
+      <SectionTitle>{sc.done ? "Series summary" : "Series so far"}</SectionTitle>
+      {awards.map((a, i) => (
+        <View key={a.title} style={tw`flex-row items-start gap-3 py-2 ${i ? "border-t border-line" : ""}`}>
+          {i === 0 && <Trophy size={18} color={C.sun} strokeWidth={2} />}
+          <View style={tw`flex-1`}>
+            <Txt style={tw`text-[12px] font-medium ${i === 0 ? "text-sun" : "text-mute"}`}>{a.title}</Txt>
+            <Txt style={tw`text-[16px] font-semibold text-fg`}>{a.name}</Txt>
+            <Txt style={tw`text-[13px] text-teal`}>{a.line}</Txt>
+          </View>
+        </View>
+      ))}
+      {!awards.length && <Txt style={tw`text-sm text-mute`}>Name the players in a match to see who leads the series.</Txt>}
+      <Press onPress={share} accessibilityLabel="Share the series" style={tw`mt-3 min-h-11 flex-row gap-2 rounded-2xl border border-line items-center justify-center px-4`}>
+        <Share2 size={16} color={C.fg} strokeWidth={2} />
+        <Txt style={tw`font-medium text-fg`}>Share the series</Txt>
+      </Press>
+    </Card>
+  );
+}
+
+/** A series match that can't finish (ball lost, rain) would block the next one; this takes it out of the series. */
+function CallOff({ s, matches }: { s: Series; matches: Match[] }) {
+  const { put } = useStore();
+  const [ask, setAsk] = useState(false);
+  const sc = seriesScore(s, matches), m = matches.find((x) => x.id === sc.current);
+  if (!m) return null;
+  return (<>
+    <Press onPress={() => setAsk(true)} style={tw`min-h-11 items-center justify-center px-4`}>
+      <Txt style={tw`font-medium text-mute`}>{`Call off match ${sc.played + 1}`}</Txt>
+    </Press>
+    {ask && <ConfirmSheet title={`Call off match ${sc.played + 1}?`} body="It won't count in the series. The scorecard stays in History." yes="Call it off"
+      onYes={() => { const rest = { ...m }; delete rest.series; put(rest); track(EV.series_call_off); setAsk(false); }} onClose={() => setAsk(false)} />}
+  </>);
 }
 
 /** Ends the series after a confirm, unless it is already over. */
@@ -157,7 +201,9 @@ export function SeriesView() {
       <View style={tw`gap-3 px-4 pt-4`}>
         <Txt style={tw`text-center text-xs text-mute`}>{seriesSub(s, seriesScore(s, matches))}{seriesScore(s, matches).done ? " · Ended" : ""}</Txt>
         <SeriesNext s={s} matches={matches} />
+        <CallOff s={s} matches={matches} />
         <EndSeries s={s} matches={matches} />
+        <SeriesSummary s={s} matches={matches} />
         {list.map((m, i) => (
           <View key={m.id}>
             <View style={tw`px-1`}><SectionTitle>{`Match ${i + 1} · ${rulesLabel(m.rules)}`}</SectionTitle></View>
@@ -185,6 +231,7 @@ export function SeriesAfterMatch({ m }: { m: Match }) {
     <Card>
       <SectionTitle>{s.name}</SectionTitle>
       <Txt style={tw`text-[20px] font-semibold`}>{sc.text(names)}</Txt>
+      {sc.done && <View style={tw`mt-3`}><SeriesSummary s={s} matches={matches} /></View>}
       <View style={tw`mt-3 gap-2`}>
         <SeriesNext s={s} matches={matches} label="Play the next match" />
         <EndSeries s={s} matches={matches} />

@@ -200,7 +200,7 @@ function Details({ m }: { m: NonNullable<LiveState["match"]> }) {
         <Card key={i} className="flex items-center gap-3 !p-3">
           <Badge name={m.teams[x.bat].name} size={34} kind="team" />
           <span className="flex-1 truncate font-semibold text-teal">{m.teams[x.bat].name}{x.superOver ? " (super over)" : ""}</span>
-          <span className="font-bold text-fg tabular-nums">{E.inningsScore(m, i)} ({E.oversText(s.legal)})</span>
+          <span className="font-bold text-fg tabular-nums">{E.inningsScore(m, i)} ({E.oversText(s.legal, s.bpo)})</span>
         </Card>
       ))}
       {solo && <Card className="!p-0 overflow-hidden"><p className="px-3 pt-3 pb-2 text-sm font-semibold text-teal">Standings</p><SoloTable match={m} highlight={m.status === "live" ? inn.striker : null} /></Card>}

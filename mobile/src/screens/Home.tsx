@@ -38,7 +38,7 @@ export function MatchCard({ m, onLongPress }: { m: Match; onLongPress?: () => vo
     const i = m.innings.findIndex((inn) => inn.bat === side && !inn.superOver);
     if (i < 0) return { main: "Yet to bat", ov: "" };
     const st = E.replay(m, i);
-    return { main: `${st.runs}/${st.wickets}`, ov: ` (${E.oversText(st.legal)})` };
+    return { main: `${st.runs}/${st.wickets}`, ov: ` (${E.oversText(st.legal, st.bpo)})` };
   };
   const meta = `${new Date(m.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "short" })} · ${E.formatText(m)}`;
   return (

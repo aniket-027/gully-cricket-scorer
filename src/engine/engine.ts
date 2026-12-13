@@ -423,7 +423,7 @@ export function formatText(m: Match): string {
   if (isFrench(m)) return "French cricket";
   if (isSolo(m)) return soloText(r);
   if (isTest(m)) return `Test match${r.matchOvers ? `, ${r.matchOvers} overs max` : ""}${bpo !== 6 ? `, ${bpo}-ball overs` : ""}`;
-  const len = r.inningsBalls ? `${r.inningsBalls} balls` : `${r.overs} overs${bpo !== 6 ? ` of ${bpo} balls` : ""}`;
+  const len = r.inningsBalls ? `${r.inningsBalls} balls` : `${r.overs} ${r.overs === 1 ? "over" : "overs"}${bpo !== 6 ? ` of ${bpo} balls` : ""}`;
   return isPairs(m) ? `Pairs, ${len}` : len;
 }
 

@@ -277,7 +277,7 @@ describe("pairs cricket", () => {
     m = play(m, ...dots(4));
     expect(m.status).toBe("done");
     expect(E.result(m)!.text).toBe("A won by 3 runs");
-    expect(E.formatText(m)).toBe("Pairs, 1 overs");
+    expect(E.formatText(m)).toBe("Pairs, 1 over");
   });
 
   it("chasers ahead at the end win by runs", () => {
