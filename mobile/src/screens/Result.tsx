@@ -32,8 +32,8 @@ import { playFooter } from "@shared/playStore";
 const FRAMES = 260;
 const CONFETTI_MS = (FRAMES * 1000) / 60;
 const PLACEHOLDER = /^player \d+$/i;
-const COLORS = [C.sun, C.sun, C.teal, C.mute, "#ffffff"];
-const lbl = [tw`text-[12px] font-medium text-mute`, { letterSpacing: 0.4 }];
+const colors = () => [C.sun, C.sun, C.teal, C.mute, C.fg];
+const lbl = () => [tw`text-[12px] font-medium text-mute`, { letterSpacing: 0.4 }];
 
 function Confetti() {
   const t = useRef(new Animated.Value(0)).current;
@@ -44,7 +44,7 @@ function Confetti() {
       const x = Math.random() * width, y = -20 - Math.random() * height * 0.6, vx = (Math.random() - 0.5) * 3, vy = 2 + Math.random() * 4;
       const r = Math.random() * Math.PI, vr = (Math.random() - 0.5) * 0.3, s = 6 + Math.random() * 8;
       return {
-        s, col: COLORS[Math.floor(Math.random() * COLORS.length)],
+        s, col: colors()[Math.floor(Math.random() * colors().length)],
         tx: t.interpolate({ inputRange: [0, 1], outputRange: [x - s / 2, x - s / 2 + vx * FRAMES] }),
         ty: t.interpolate({ inputRange: [0, 1], outputRange: [y - s / 4, y - s / 4 + vy * FRAMES] }),
         rot: t.interpolate({ inputRange: [0, 1], outputRange: [`${r}rad`, `${r + vr * FRAMES}rad`] }),
@@ -108,7 +108,7 @@ function Rematch({ m }: { m: Match }) {
     <>
       {tally && (
         <Card style={tw`items-center p-3`}>
-          <Txt style={lbl}>This evening</Txt>
+          <Txt style={lbl()}>This evening</Txt>
           <Txt style={tw`mt-1 text-center text-[15px] font-semibold text-fg`}>{tally}</Txt>
         </Card>
       )}
@@ -121,9 +121,9 @@ function Rematch({ m }: { m: Match }) {
 
 function PotmCard({ name, line }: { name: string; line: string }) {
   return (
-    <View style={[tw`rounded-[22px] overflow-hidden border`, { borderColor: "#4a2c14" }]}>
+    <View style={[tw`rounded-[22px] overflow-hidden border`, { borderColor: C.sunLine }]}>
       <LinearGradient colors={[C.sunSoft, C.panel]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={tw`p-4`}>
-        <Txt style={[lbl, { color: "#ffb27a" }]}>Player of the match</Txt>
+        <Txt style={[lbl(), { color: C.sun }]}>Player of the match</Txt>
         <View style={tw`mt-2.5 flex-row items-center gap-3`}>
           <Badge name={name} size={44} />
           <View style={tw`flex-1`}>
@@ -164,7 +164,7 @@ function Sharing({ m, text, textLabel }: { m: Match; text: () => void; textLabel
         <GhostButton onPress={text}><IconLabel icon={Share2}>{textLabel}</IconLabel></GhostButton>
       </ButtonRow>
       <View style={tw`mt-2 flex-row items-center justify-between`}>
-        <Txt style={lbl}>Posters</Txt>
+        <Txt style={lbl()}>Posters</Txt>
       </View>
       <View style={tw`flex-row gap-2`}>
         <PosterTile m={m} kind="match" label="Match poster" />
@@ -308,7 +308,7 @@ export default function Result() {
         <Header title="Match summary" back={() => { go("home"); interstitialOnExit(); }} />
         <View style={tw`gap-3 px-4 pt-1`}>
           <View style={tw`items-center`}>
-            <Num style={[lbl, tw`font-medium`]}>{`${date} · ${E.formatText(m)}`}</Num>
+            <Num style={[lbl(), tw`font-medium`]}>{`${date} · ${E.formatText(m)}`}</Num>
             <View style={tw`mt-4 h-16 w-16 rounded-full items-center justify-center ${winner ? "bg-sun" : "border border-line bg-key"}`}>
               {winner ? <Trophy size={30} color={C.ink} strokeWidth={2} /> : <Handshake size={28} color={C.teal} strokeWidth={2} />}
             </View>
@@ -345,12 +345,12 @@ export default function Result() {
           {potm && <PotmCard name={potm.name} line={potm.line} />}
           <View style={tw`flex-row gap-2`}>
             <Card style={tw`flex-1 p-3`}>
-              <Txt style={lbl}>Top scorer</Txt>
+              <Txt style={lbl()}>Top scorer</Txt>
               <Txt style={tw`mt-1.5 text-[14px] font-semibold text-fg`} numberOfLines={1}>{aw.topScorer?.name ?? "-"}</Txt>
               <Num style={tw`mt-0.5 text-[13px] text-sun`}>{aw.topScorer?.line ?? ""}</Num>
             </Card>
             <Card style={tw`flex-1 p-3`}>
-              <Txt style={lbl}>Best bowling</Txt>
+              <Txt style={lbl()}>Best bowling</Txt>
               <Txt style={tw`mt-1.5 text-[14px] font-semibold text-fg`} numberOfLines={1}>{aw.bestBowler?.name ?? "-"}</Txt>
               <Num style={tw`mt-0.5 text-[13px] text-sun`}>{aw.bestBowler?.line ?? ""}</Num>
             </Card>
@@ -393,7 +393,7 @@ function SoloResult({ m }: { m: Match }) {
         <Header title="Match summary" back={() => { go("home"); interstitialOnExit(); }} />
         <View style={tw`gap-3 px-4 pt-1`}>
           <View style={tw`items-center`}>
-            <Num style={[lbl, tw`font-medium`]}>{`${date} · ${E.formatText(m)}`}</Num>
+            <Num style={[lbl(), tw`font-medium`]}>{`${date} · ${E.formatText(m)}`}</Num>
             <View style={tw`mt-4 h-16 w-16 rounded-full items-center justify-center ${winner ? "bg-sun" : "border border-line bg-key"}`}>
               {winner ? <Trophy size={30} color={C.ink} strokeWidth={2} /> : <Handshake size={28} color={C.teal} strokeWidth={2} />}
             </View>
@@ -427,9 +427,9 @@ function SoloResult({ m }: { m: Match }) {
           <NamePlayers m={m} />
           <ReminderAsk m={m} />
           {potm && <PotmCard name={potm.name} line={potm.line} />}
-          <Txt style={[lbl, tw`mt-2`]}>Standings</Txt>
+          <Txt style={[lbl(), tw`mt-2`]}>Standings</Txt>
           <Card style={tw`p-0 overflow-hidden`}><SoloTable match={m} full highlight={res.winnerId} /></Card>
-          <Txt style={[lbl, tw`mt-2`]}>Bowling</Txt>
+          <Txt style={[lbl(), tw`mt-2`]}>Bowling</Txt>
           <Card style={tw`p-0 overflow-hidden`}>
             <View style={tw`flex-row items-center px-3.5 py-2.5`}>
               <Txt style={tw`flex-1 text-[12px] font-medium text-mute`}>Bowler</Txt>

@@ -9,12 +9,12 @@ import { matchAwards, mvp } from "@shared/mvp";
 import { Badge, C, Card, Num, Press, SectionTitle, Txt, tw } from "./ui";
 
 // Floodlights charts: lime for the side batting first (or the solo leader), grey for everyone else.
-const GREY = C.teal, DIM = "#2a2a35", GRID = "#24242d", MONO = "Poppins_500Medium";
+const MONO = "Poppins_500Medium";
 const VW = 340, VH = 180, PL = 30, PR = 12, PT = 10, PB = 22;
 
 function tone(m: Match, l: Line, lead: string | null): { color: string; width: number; dash?: string } {
-  if (E.isSolo(m)) return l.batter === lead ? { color: C.sun, width: 3 } : { color: DIM, width: 1.5 };
-  return { color: l.side === m.innings[0]?.bat ? C.sun : GREY, width: 2.5, dash: l.nth ? "6 5" : undefined };
+  if (E.isSolo(m)) return l.batter === lead ? { color: C.sun, width: 3 } : { color: C.raised, width: 1.5 };
+  return { color: l.side === m.innings[0]?.bat ? C.sun : C.teal, width: 2.5, dash: l.nth ? "6 5" : undefined };
 }
 
 type Scale = (v: number) => number;
@@ -25,7 +25,7 @@ function Frame({ xMax, yMax, label, bars, children }: { xMax: number; yMax: numb
       <Svg width="100%" height="100%" viewBox={`0 0 ${VW} ${VH}`}>
         {ticks(yMax).filter((t) => t <= yMax).map((t) => (
           <G key={t}>
-            <SvgLine x1={PL} x2={VW - PR} y1={sy(t)} y2={sy(t)} stroke={GRID} strokeWidth={1} />
+            <SvgLine x1={PL} x2={VW - PR} y1={sy(t)} y2={sy(t)} stroke={C.line} strokeWidth={1} />
             <SvgText x={PL - 6} y={sy(t) + 3.5} fill={C.mute} fontSize={10} fontFamily={MONO} textAnchor="end">{String(t)}</SvgText>
           </G>
         ))}
@@ -98,7 +98,7 @@ function Manhattan({ m, idx }: { m: Match; idx: number }) {
         const cx = PL + slot * (i + 0.5);
         return (
           <G key={i}>
-            <Rect x={cx - w / 2} y={sy(b.runs)} width={w} height={Math.max(0, sy(0) - sy(b.runs))} rx={3} fill={b.runs === top && top > 0 ? C.sun : DIM} />
+            <Rect x={cx - w / 2} y={sy(b.runs)} width={w} height={Math.max(0, sy(0) - sy(b.runs))} rx={3} fill={b.runs === top && top > 0 ? C.sun : C.raised} />
             {Array.from({ length: b.wickets }, (_, k) => <Circle key={k} cx={cx} cy={sy(b.runs) - 7 - k * 10} r={4} fill={C.panel} stroke={C.sun} strokeWidth={2} />)}
           </G>
         );
@@ -123,13 +123,13 @@ function WagonWheel({ m, idx }: { m: Match; idx: number }) {
               const z = i + 1, from = zoneFrom(z), at = labelAt(120, 120, 78, z), r = get(z);
               return (
                 <G key={z}>
-                  <Path d={wedgePath(120, 120, 112, from, from + 45)} fill={C.sun} fillOpacity={r ? 0.15 + 0.7 * (r.runs / top) : 0.04} stroke={GRID} strokeWidth={2} />
+                  <Path d={wedgePath(120, 120, 112, from, from + 45)} fill={C.sun} fillOpacity={r ? 0.15 + 0.7 * (r.runs / top) : 0.04} stroke={C.line} strokeWidth={2} />
                   <SvgText x={at.x} y={at.y - 2} textAnchor="middle" fill={C.fg} fontSize={10} fontFamily={MONO}>{label}</SvgText>
                   <SvgText x={at.x} y={at.y + 12} textAnchor="middle" fill={C.fg} fontSize={13} fontFamily="Poppins_700Bold">{r ? String(r.runs) : ""}</SvgText>
                 </G>
               );
             })}
-            <Rect x={113} y={92} width={14} height={56} rx={3} fill={DIM} />
+            <Rect x={113} y={92} width={14} height={56} rx={3} fill={C.raised} />
           </Svg>
         </View>
       )}
@@ -158,14 +158,14 @@ function Partnerships({ m, idx }: { m: Match; idx: number }) {
             </View>
             <View style={[tw`mt-1 h-2 flex-row overflow-hidden rounded-full`, { width: `${Math.max(4, (p.runs / max) * 100)}%`, backgroundColor: C.key }]}>
               <View style={{ flex: p.aRuns, backgroundColor: C.sun }} />
-              <View style={{ flex: p.bRuns, backgroundColor: GREY }} />
-              <View style={{ flex: p.extras, backgroundColor: DIM }} />
+              <View style={{ flex: p.bRuns, backgroundColor: C.teal }} />
+              <View style={{ flex: p.extras, backgroundColor: C.raised }} />
             </View>
           </View>
         ))}
       </View>
       {!list.length && <Txt style={tw`text-sm text-mute`}>No balls yet.</Txt>}
-      {list.length > 0 && <Legend items={[{ label: "First named", color: C.sun }, { label: "Partner", color: GREY }, { label: "Extras", color: DIM }]} />}
+      {list.length > 0 && <Legend items={[{ label: "First named", color: C.sun }, { label: "Partner", color: C.teal }, { label: "Extras", color: C.raised }]} />}
     </ChartCard>
   );
 }
@@ -207,7 +207,7 @@ function Turns({ m, idx, pick }: { m: Match; idx: number; pick: (i: number) => v
               <Txt style={tw`text-[12px] text-teal`} numberOfLines={1}>{t.label}</Txt>
               <Num style={tw`text-[13px] text-fg`}>{t.runs}<Num style={tw`text-[11px] text-mute`}> ({t.balls})</Num></Num>
             </View>
-            <View style={[tw`mt-1 h-2 rounded-full`, { width: `${Math.max(3, (t.runs / max) * 100)}%`, backgroundColor: t.idx === idx ? C.sun : DIM }]} />
+            <View style={[tw`mt-1 h-2 rounded-full`, { width: `${Math.max(3, (t.runs / max) * 100)}%`, backgroundColor: t.idx === idx ? C.sun : C.raised }]} />
           </Press>
         ))}
       </View>

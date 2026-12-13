@@ -17,7 +17,7 @@ import type { GullyWorld } from "@shared/globalStats";
 import { Badge, C, Card, GhostButton, IconButton, Num, Press, Segmented, Sheet, tw, Txt } from "@/ui/ui";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-const lbl = [tw`text-[12px] font-medium text-mute`, { letterSpacing: 0.4 }];
+const lbl = () => [tw`text-[12px] font-medium text-mute`, { letterSpacing: 0.4 }];
 const rowCls = (first: boolean) => tw`flex-row w-full items-center gap-3 ${first ? "" : "border-t border-line"}`;
 const fmtN = (v: number) => v.toLocaleString("en-IN");
 type Pair = [string, string];
@@ -58,7 +58,7 @@ function WorldCard() {
   const tiles: [string, number][] = [["Matches", w.matches], ["Runs", w.runs], ["Sixes", w.sixes], ["Wickets", w.wickets]];
   return (
     <Card>
-      <Txt style={lbl}>Gully world, all time</Txt>
+      <Txt style={lbl()}>Gully world, all time</Txt>
       <Num style={tw`mt-1 text-[44px]`} numberOfLines={1} adjustsFontSizeToFit>{fmtN(w.people)}</Num>
       <Txt style={tw`text-[13px] text-mute`}>scorers, {fmtN(w.active7)} active this week</Txt>
       <View style={tw`mt-3 flex-row border-t border-line pt-3`}>
@@ -93,7 +93,7 @@ function WorldBoard() {
   const toggle = async () => { await showOnBoard(!me?.on); load(); };
   return (
     <Card>
-      <Txt style={lbl}>World leaderboard</Txt>
+      <Txt style={lbl()}>World leaderboard</Txt>
       <View style={tw`mt-2 flex-row gap-1 rounded-full border border-line p-1`}>
         {METRICS.map(([k, l]) => (
           <Press key={k} onPress={() => setM(k)} style={tw`min-h-9 flex-1 items-center justify-center rounded-full ${m === k ? "bg-sun" : ""}`}>
@@ -160,7 +160,7 @@ function Tile({ title, big, detail, who, matchId, player }: { title: string; big
   return (
     <View style={[tw`rounded-2xl border border-line bg-panel`, { flexBasis: "48%", flexGrow: 1, maxWidth: "50%" }]}>
       <Press onPress={() => go("scorecard", matchId)} accessibilityLabel={`${title}, open scorecard`} style={tw`px-3 pt-3`}>
-        <Txt style={lbl}>{title}</Txt>
+        <Txt style={lbl()}>{title}</Txt>
         {big ? <Num style={tw`text-[24px]`} numberOfLines={1} adjustsFontSizeToFit>{big}</Num> : null}
         {detail ? <Txt style={tw`text-[12px] text-mute`} numberOfLines={2}>{detail}</Txt> : null}
       </Press>
@@ -233,7 +233,7 @@ function Fame({ d, fmt }: { d: BookData; fmt: Fmt }) {
     )}
     {groups.map((g) => (
       <View key={g.title}>
-        <Txt style={[...lbl, tw`mb-2 px-1`]}>{g.title}</Txt>
+        <Txt style={[...lbl(), tw`mb-2 px-1`]}>{g.title}</Txt>
         <View style={tw`flex-row flex-wrap gap-2`}>
           {g.tiles.map(({ row, rec }) => (
             <Tile key={row.key} title={row.label} big={row.big(rec)} detail={recordDetail(row, rec)} who={`${row.who(rec)}, ${dateText(rec.date)}`}
@@ -442,7 +442,7 @@ function DuelCard({ x }: { x: Duel }) {
   const stats: [string, string][] = [[`${x.runs}`, `runs off ${plural(x.balls, "ball")}`], [`${x.dismissals}`, x.dismissals === 1 ? "dismissal" : "dismissals"], [x.strikeRate.toFixed(0), "strike rate"]];
   return (
     <Card>
-      <Txt style={lbl}>{x.batter} batting to {x.bowler}</Txt>
+      <Txt style={lbl()}>{x.batter} batting to {x.bowler}</Txt>
       {x.balls || x.dismissals ? (
         <View style={tw`mt-3 flex-row`}>
           {stats.map(([v, k], i) => (
@@ -479,19 +479,19 @@ function Rivals({ d, fmt }: { d: BookData; fmt: Fmt }) {
   );
   return (<>
     {canDuel && (<>
-      <Txt style={[...lbl, tw`px-1`]}>Head to head</Txt>
+      <Txt style={[...lbl(), tw`px-1`]}>Head to head</Txt>
       <PairRow pair={duel} names={players} what="player" set={(p) => { track(EV.head_to_head); setDuelPick(p); }} />
       {h ? <><DuelCard x={h.aBatting} /><DuelCard x={h.bBatting} /></>
         : <Txt style={tw`text-center text-[13px] text-mute`}>Pick two players to see who has the upper hand, bat against ball, both ways.</Txt>}
     </>)}
     {canRival && (<>
-      <Txt style={[...lbl, tw`px-1 pt-3`]}>Team rivalry</Txt>
+      <Txt style={[...lbl(), tw`px-1 pt-3`]}>Team rivalry</Txt>
       <PairRow pair={rival} names={teamNames} what="team" set={(p) => { track(EV.rivalry); setTeamPick(p); }} />
       {r && (r.played ? (<>
         <Card>
           <View style={tw`flex-row items-center`}>
             {side(r.a, r.wonA, r.wonA > r.wonB)}
-            <Txt style={lbl}>wins</Txt>
+            <Txt style={lbl()}>wins</Txt>
             {side(r.b, r.wonB, r.wonB > r.wonA)}
           </View>
           <Txt style={tw`mt-2 text-center text-[12px] text-mute`}>{plural(r.played, "match", "matches")} played{r.tied ? `, ${plural(r.tied, "tie")}` : ""}{r.drawn ? `, ${plural(r.drawn, "draw")}` : ""}</Txt>
@@ -506,9 +506,9 @@ function Rivals({ d, fmt }: { d: BookData; fmt: Fmt }) {
           ))}
         </Card>
         <Card>
-          <Txt style={lbl}>Biggest win for {r.a}</Txt>
+          <Txt style={lbl()}>Biggest win for {r.a}</Txt>
           <Txt style={tw`mt-0.5 text-[14px] text-fg`}>{biggest(r.biggestA.byRuns, r.biggestA.byWickets)}</Txt>
-          <Txt style={[...lbl, tw`mt-3`]}>Biggest win for {r.b}</Txt>
+          <Txt style={[...lbl(), tw`mt-3`]}>Biggest win for {r.b}</Txt>
           <Txt style={tw`mt-0.5 text-[14px] text-fg`}>{biggest(r.biggestB.byRuns, r.biggestB.byWickets)}</Txt>
         </Card>
       </>) : <Txt style={tw`text-center text-[13px] leading-5 text-mute`}>{r.a} and {r.b} have not finished a {fmt === "test" ? "Test" : "limited-overs"} match against each other yet. Time to settle it.</Txt>)}

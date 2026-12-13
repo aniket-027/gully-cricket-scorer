@@ -60,3 +60,5 @@ export { default as Wallet } from "lucide-react-native/icons/wallet";
 export { default as X } from "lucide-react-native/icons/x";
 export { default as Zap } from "lucide-react-native/icons/zap";
 export type { LucideIcon } from "lucide-react-native";
+export { default as Moon } from "lucide-react-native/icons/moon";
+export { default as SunIcon } from "lucide-react-native/icons/sun";

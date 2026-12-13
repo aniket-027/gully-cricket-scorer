@@ -27,6 +27,7 @@ import { ShareHost } from "@/ui/ShareHost";
 import { Onboarding } from "@/ui/Onboarding";
 import { InviteSheet } from "@/screens/groups";
 import { C } from "@/ui/ui";
+import { loadTheme, useTheme } from "@/lib/theme";
 import { dropPractice } from "@shared/practice";
 
 // A practice over left behind by a closed app is cleared before anything shows it.
@@ -75,9 +76,10 @@ export default function Root() {
   const [ready, setReady] = useState(false);
   const resume = useRef<ReturnType<typeof useStore.getState>["screen"]>("home");
   const nav = useNavigationContainerRef();
+  const mode = useTheme((s) => s.mode);
 
   useEffect(() => {
-    void Promise.all([initDevice(), hydrated()]).then(() => { clearPractice(); resume.current = useStore.getState().screen; setReady(true); });
+    void Promise.all([initDevice(), hydrated(), loadTheme()]).then(() => { clearPractice(); resume.current = useStore.getState().screen; setReady(true); });
   }, []);
   useEffect(() => { setNavRef(nav); }, [nav]);
   useEffect(() => { void mobileAds().initialize().then(warmInterstitial).catch(() => {}); }, []);
@@ -100,9 +102,9 @@ export default function Root() {
 
   if (!ready || !fonts) return <View style={{ flex: 1, backgroundColor: C.cream }} />;
   return (
-    <GestureHandlerRootView style={{ flex: 1, backgroundColor: C.cream }}>
+    <GestureHandlerRootView key={mode} style={{ flex: 1, backgroundColor: C.cream }}>
       <SafeAreaProvider>
-        <StatusBar style="light" />
+        <StatusBar style={mode === "light" ? "dark" : "light"} />
         {/* Covered screens (Home under Live) would otherwise re-run their stats on every ball. */}
         <Stack screenOptions={{ headerShown: false, freezeOnBlur: true, animation: "slide_from_right", animationDuration: 320, contentStyle: { backgroundColor: C.cream } }}>
           {["cups", "teams", "stats"].map((n) => <Stack.Screen key={n} name={n} options={{ animation: "fade", animationDuration: 220 }} />)}

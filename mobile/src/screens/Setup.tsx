@@ -19,7 +19,7 @@ import { EV } from "@shared/events";
 import { flag, matchStartParams, presetIdOf } from "@shared/matchEvents";
 import { GlossaryLink } from "@/ui/guide";
 import { flipCoin, noToss, tossWon } from "@shared/toss";
-import { C, Badge, ButtonRow, Card, GhostButton, Header, Num, Page, Press, PrimaryButton, SectionTitle, Segmented, Sheet, Txt, tw } from "@/ui/ui";
+import { C, creamA, Badge, ButtonRow, Card, GhostButton, Header, Num, Page, Press, PrimaryButton, SectionTitle, Segmented, Sheet, Txt, tw } from "@/ui/ui";
 import { OpenersSheet, SoloTurnSheet } from "./sheets";
 import { AddToSquads, PickPlayersSheet, SquadChips } from "./squadPick";
 import type { Squad } from "@shared/squadPick";
@@ -276,7 +276,7 @@ function Coin({ flipping, face }: { flipping: boolean; face: string }) {
     <Animated.View style={[tw`self-center my-2 h-28 w-28 rounded-full`,
       { shadowColor: C.sun, shadowOpacity: 0.35, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 8 },
       { transform: [{ perspective: 800 }, { translateY }, { rotateX }] }]}>
-      <LinearGradient colors={["#24242d", "#17171f", "#121514"]} locations={[0, 0.55, 1]} start={{ x: 0.25, y: 0.2 }} end={{ x: 0.9, y: 1 }}
+      <LinearGradient colors={[C.line, C.key, C.panel]} locations={[0, 0.55, 1]} start={{ x: 0.25, y: 0.2 }} end={{ x: 0.9, y: 1 }}
         style={tw`h-28 w-28 rounded-full items-center justify-center border-2 border-sun`}>
         <Num style={tw`text-[20px] text-sun`}>{face && face[0] + face.slice(1).toLowerCase()}</Num>
       </LinearGradient>
@@ -549,7 +549,7 @@ export default function Setup() {
       </ScrollView>
 
       <View pointerEvents="box-none" style={[tw`absolute left-0 right-0 bottom-0 px-4 pt-8`, { paddingBottom: Math.max(16, bottom) }]}>
-        <LinearGradient pointerEvents="none" colors={["rgba(5,5,7,0)", C.cream, C.cream]} locations={[0, 0.4, 1]} style={tw`absolute inset-0`} />
+        <LinearGradient pointerEvents="none" colors={[creamA(0), C.cream, C.cream]} locations={[0, 0.4, 1]} style={tw`absolute inset-0`} />
         {mode === "solo" ? (
           <PrimaryButton disabled={soloNames.length < 2} onPress={beginSolo}>
             {soloNames.length < 2 ? "Add at least 2 players" : `Start, ${soloNames[0]} bats first`}
@@ -584,7 +584,7 @@ export default function Setup() {
             <View>
               <View style={tw`w-full items-center pt-6 pb-2`}>
                 {/* Not Glow: its overflow clip would cut the coin off mid-flip. */}
-                <LinearGradient pointerEvents="none" colors={["rgba(255,138,61,0.10)", "rgba(255,138,61,0)"]} start={{ x: 0.5, y: 0 }} end={{ x: 0.5, y: 1 }}
+                <LinearGradient pointerEvents="none" colors={[C.sunSoft, creamA(0)]} start={{ x: 0.5, y: 0 }} end={{ x: 0.5, y: 1 }}
                   style={[StyleSheet.absoluteFill, { borderRadius: 24 }]} />
                 <Coin flipping={flipping} face={flipping ? "" : face ?? "TOSS"} />
               </View>

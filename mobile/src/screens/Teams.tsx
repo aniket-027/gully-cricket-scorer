@@ -309,7 +309,7 @@ function SkillCardView({ c }: { c: SkillCard }) {
         </View>
         <Txt style={tw`mt-4 text-[24px] font-semibold`} numberOfLines={1}>{c.name}</Txt>
         <Txt style={tw`text-[13px] text-teal`}>{c.role}</Txt>
-        <View style={[tw`mt-4 flex-row pt-3`, { borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.1)" }]}>
+        <View style={[tw`mt-4 flex-row pt-3`, { borderTopWidth: 1, borderTopColor: C.line }]}>
           {c.stats.map((x) => (
             <View key={x.label} style={tw`flex-1 items-center`}>
               <Num style={tw`text-[20px]`} numberOfLines={1} adjustsFontSizeToFit>{x.value}</Num>

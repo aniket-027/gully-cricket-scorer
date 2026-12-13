@@ -63,7 +63,7 @@ export function Onboarding() {
         <ScrollView ref={scroll} horizontal pagingEnabled showsHorizontalScrollIndicator={false} onMomentumScrollEnd={onScroll} style={tw`flex-1`}>
           {SLIDES.map(({ icon: I, title, body, chips }) => (
             <View key={title} style={[tw`px-7 justify-center`, { width }]}>
-              <View style={[tw`h-24 w-24 rounded-3xl items-center justify-center mb-8`, { backgroundColor: C.sunSoft, borderWidth: 1, borderColor: "rgba(255,138,61,0.35)" }]}>
+              <View style={[tw`h-24 w-24 rounded-3xl items-center justify-center mb-8`, { backgroundColor: C.sunSoft, borderWidth: 1, borderColor: C.sunLine }]}>
                 <I size={44} color={C.sun} strokeWidth={2} />
               </View>
               <Txt style={tw`text-[32px] font-extrabold leading-10`}>{title}</Txt>

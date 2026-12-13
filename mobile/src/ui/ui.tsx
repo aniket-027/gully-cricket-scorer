@@ -16,13 +16,27 @@ import { photoOf } from "@shared/photo";
 import { ChalkRing } from "./gully";
 import { AvatarSvg } from "./AvatarSvg";
 
-/** Same palette as the web app: black ground, orange as the only accent. */
-export const C = {
-  sun: "#ff8a3d", ember: "#e0701f", sunSoft: "#2a1a0f", cream: "#050507", panel: "#0d0d12", key: "#17171f", raised: "#1f1f29",
-  teal: "#f1ece4", fg: "#ffffff", ink: "#111111", mute: "#9a9aa5", line: "#24242d", out: "#ff4d4d", six: "#ff8a3d", four: "#f1ece4", win: "#ff8a3d",
+const DARK = {
+  sun: "#ff8a3d", ember: "#e0701f", sunHi: "#ffb070", sunSoft: "#2a1a0f", sunLine: "rgba(255,138,61,0.35)", cream: "#050507", panel: "#0d0d12", key: "#17171f", raised: "#1f1f29",
+  teal: "#f1ece4", fg: "#ffffff", ink: "#111111", mute: "#9a9aa5", line: "#24242d", keyLine: "#60606e", out: "#ff4d4d", outBg: "#2b1311", outLine: "#4a1f1a", outKeyLine: "#a4463c",
+  six: "#ff8a3d", four: "#f1ece4", win: "#ff8a3d", glass: "rgba(255,255,255,0.08)", keyFill: "#1f1f29", scrim: "rgba(5,5,7,0.82)", card: "#12121a", cardHi: "#1a1a22", cardLo: "#0b0b10", creamRgb: "5,5,7",
 };
+export type Palette = typeof DARK;
+/** Light mode follows the CricHeroes coding: white keys on grey lines, teal for the live action, red only for out. */
+const LIGHT: Palette = {
+  sun: "#0e9f94", ember: "#0a8077", sunHi: "#3cc2b6", sunSoft: "#e2f4f2", sunLine: "rgba(14,159,148,0.35)", cream: "#f2f3f5", panel: "#ffffff", key: "#ffffff", raised: "#eceef1",
+  teal: "#3d4250", fg: "#15171c", ink: "#ffffff", mute: "#6b7280", line: "#e1e3e8", keyLine: "#c9ccd3", out: "#e53935", outBg: "#fdecea", outLine: "#f5c2bd", outKeyLine: "#e53935",
+  six: "#0e9f94", four: "#15171c", win: "#0e9f94", glass: "rgba(0,0,0,0.05)", keyFill: "#ffffff", scrim: "rgba(20,22,28,0.45)", card: "#ffffff", cardHi: "#ffffff", cardLo: "#f6f7f9", creamRgb: "242,243,245",
+};
+/** The page colour at some opacity, for fades into the background. */
+export const creamA = (a: number) => `rgba(${C.creamRgb},${a})`;
+export type ThemeMode = "dark" | "light";
 
-export const tw = create({
+/** Current palette. Mutated in place by applyTheme, so read it during render, never at module load. */
+export const C: Palette = { ...DARK };
+export let themeMode: ThemeMode = "dark";
+
+const build = () => create({
   theme: {
     extend: {
       colors: {
@@ -32,6 +46,19 @@ export const tw = create({
     },
   },
 });
+let current = build();
+type Tw = ReturnType<typeof create>;
+/** Forwards to the twrnc instance for the current theme. */
+export const tw = new Proxy(function () {} as unknown as Tw, {
+  apply: (_t, _this, args: Parameters<Tw>) => current(...args),
+  get: (_t, k) => (current as unknown as Record<PropertyKey, unknown>)[k],
+}) as Tw;
+
+export function applyTheme(mode: ThemeMode) {
+  themeMode = mode;
+  Object.assign(C, mode === "light" ? LIGHT : DARK);
+  current = build();
+}
 
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
 
@@ -75,7 +102,7 @@ export function ChaseRing({ done, size = 118, children }: { done: number; size?:
   return (
     <View style={{ width: size, height: size }}>
       <Svg width={size} height={size}>
-        <Circle cx={size / 2} cy={size / 2} r={r} stroke="#24242d" strokeWidth={9} fill="none" />
+        <Circle cx={size / 2} cy={size / 2} r={r} stroke={C.line} strokeWidth={9} fill="none" />
         <Circle cx={size / 2} cy={size / 2} r={r} stroke={C.sun} strokeWidth={9} fill="none" strokeLinecap="round"
           strokeDasharray={`${len} ${len}`} strokeDashoffset={len * (1 - f)} transform={`rotate(-90 ${size / 2} ${size / 2})`} />
       </Svg>
@@ -92,7 +119,7 @@ export function RunWorm({ overs, current, height = 34 }: { overs: number[]; curr
     <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 5, height }}>
       {overs.map((r, i) => (
         <View key={i} style={{ flex: 1, height: Math.max(3, (r / max) * height), borderRadius: 4,
-          backgroundColor: i === current ? C.sunSoft : i === best && r > 0 ? C.sun : "#24242d",
+          backgroundColor: i === current ? C.sunSoft : i === best && r > 0 ? C.sun : C.line,
           borderWidth: i === current ? 1 : 0, borderColor: C.sun, borderStyle: "dashed" }} />
       ))}
     </View>
@@ -141,7 +168,7 @@ export function Glow({ children, style }: { children?: ReactNode; style?: StyleP
 }
 
 export function IconButton({ icon: I, onPress, label, tone = "key", size = 44 }: { icon: LucideIcon; onPress?: () => void; label: string; tone?: "key" | "sun" | "glass"; size?: number }) {
-  const bg = tone === "sun" ? C.sun : tone === "glass" ? "rgba(255,255,255,0.08)" : C.key;
+  const bg = tone === "sun" ? C.sun : tone === "glass" ? C.glass : C.key;
   const slop = Math.max(0, Math.ceil((44 - size) / 2));
   return (
     <Press onPress={onPress} accessibilityLabel={label} hitSlop={slop} style={{ width: size, height: size, borderRadius: size > 40 ? 16 : size, backgroundColor: bg, alignItems: "center", justifyContent: "center" }}>
@@ -167,8 +194,8 @@ export function Header({ title, back, right, children }: { title: string; back?:
 /** Web .stadium card: floodlit corners above, orange glow below. */
 export function ScoreHero({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle>; wall?: boolean }) {
   return (
-    <View style={[{ borderRadius: 24, overflow: "hidden", backgroundColor: "#12121a", borderWidth: 1, borderColor: "rgba(255,255,255,0.08)" }, style]}>
-      <LinearGradient colors={["#1a1a22", "#0b0b10"]} style={StyleSheet.absoluteFill} />
+    <View style={[{ borderRadius: 24, overflow: "hidden", backgroundColor: C.card, borderWidth: 1, borderColor: C.glass }, style]}>
+      <LinearGradient colors={[C.cardHi, C.cardLo]} style={StyleSheet.absoluteFill} />
       <Svg pointerEvents="none" style={StyleSheet.absoluteFill} width="100%" height="100%">
         <Defs>
           <RadialGradient id="sh" cx="50%" cy="125%" rx="80%" ry="70%" fx="50%" fy="125%">
@@ -228,7 +255,6 @@ export function Badge({ name, size = 44, kind = "player" }: { name: string; size
   return <AvatarSvg name={name} kind={kind} size={size} />;
 }
 
-const OUT_TINT = "#2b1311";
 
 /** Wickets are ringed in red chalk on a dark red tint instead of a flat pill. */
 export function BallChip({ b, onPress, size = 36, label, hitSlop }: { b: Ball; onPress?: () => void; size?: number; label?: string; hitSlop?: number }) {
@@ -236,7 +262,7 @@ export function BallChip({ b, onPress, size = 36, label, hitSlop }: { b: Ball; o
     : b.extra ? ["bg-key", "text-teal"] : b.runs === 6 ? ["bg-sun", "text-ink"] : b.runs === 4 ? ["border border-sun", "text-sun"] : ["bg-key", "text-fg"];
   return (
     <Press onPress={onPress} disabled={!onPress} haptic={!!onPress} hitSlop={hitSlop} accessibilityLabel={label}
-      style={[tw`rounded-full px-2 items-center justify-center ${tone[0]}`, { minWidth: size, height: size }, b.wicket ? { backgroundColor: OUT_TINT } : null, !onPress && { opacity: 1 }]}>
+      style={[tw`rounded-full px-2 items-center justify-center ${tone[0]}`, { minWidth: size, height: size }, b.wicket ? { backgroundColor: C.outBg } : null, !onPress && { opacity: 1 }]}>
       {b.wicket ? <ChalkRing color={C.out} /> : null}
       <Num style={[tw`${tone[1]}`, { fontSize: size * 0.36 }]}>{ballLabel(b)}</Num>
     </Press>
@@ -265,7 +291,7 @@ export function Sheet({ title, onClose, children, footer, scroll = true }: { tit
   return (
     <Modal visible transparent animationType="slide" statusBarTranslucent navigationBarTranslucent onRequestClose={() => onClose?.()}>
       <View style={[tw`flex-1 justify-end`, { paddingBottom: kb }]}>
-        <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(0,0,0,0.7)" }]} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" />
+        <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: C.scrim }]} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" />
         <View style={[tw`rounded-t-[28px] border-t border-line`, { maxHeight: kb ? room : win * 0.88, backgroundColor: C.panel }]}>
           {!scroll ? (
             // A virtualized list scrolls itself and must not sit inside a ScrollView.
@@ -290,7 +316,7 @@ export function Sheet({ title, onClose, children, footer, scroll = true }: { tit
               {children}
             </View>
           </ScrollView>}
-          {footer && <View style={[tw`border-t border-line px-5 pt-3`, { backgroundColor: "#0d0d12" }, { paddingBottom: kb ? 12 : Math.max(16, bottom + 8) }]}>{footer}</View>}
+          {footer && <View style={[tw`border-t border-line px-5 pt-3`, { backgroundColor: C.panel }, { paddingBottom: kb ? 12 : Math.max(16, bottom + 8) }]}>{footer}</View>}
         </View>
       </View>
     </Modal>
@@ -484,7 +510,7 @@ export function Page({ children, scroll = true, tabs = false, fade = scroll }: {
       {scroll
         ? <Animated.View style={[{ flex: 1 }, rise]}><ScrollView contentContainerStyle={{ paddingBottom: pad }} keyboardShouldPersistTaps="handled">{children}</ScrollView></Animated.View>
         : <Animated.View style={[{ flex: 1, paddingBottom: tabs ? 0 : bottom }, rise]}>{children}</Animated.View>}
-      {fade && <LinearGradient pointerEvents="none" colors={["rgba(5,5,7,0.97)", "rgba(5,5,7,0.85)", "rgba(5,5,7,0)"]} locations={[0, 0.6, 1]} style={{ position: "absolute", top: 0, left: 0, right: 0, height: top + 14 }} />}
+      {fade && <LinearGradient pointerEvents="none" colors={[creamA(0.97), creamA(0.85), creamA(0)]} locations={[0, 0.6, 1]} style={{ position: "absolute", top: 0, left: 0, right: 0, height: top + 14 }} />}
       {tabs && <BottomNav />}
     </View>
   );

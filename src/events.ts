@@ -73,6 +73,7 @@ export const EV = {
   series_create: "series_create",
   series_share: "series_share",
   series_call_off: "series_call_off",
+  theme_set: "theme_set",
   // Gully Book
   book_section: "book_section",
   head_to_head: "head_to_head",

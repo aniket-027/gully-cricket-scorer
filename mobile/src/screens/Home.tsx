@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Animated, BackHandler, Linking, PanResponder, Platform, TextInput, View } from "react-native";
 import { useFocusEffect } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { BookOpen, ChevronRight, CircleHelp, CloudUpload, Plus, Radio, Wallet, X } from "@/ui/icons";
+import { BookOpen, ChevronRight, CircleHelp, CloudUpload, Moon, Plus, Radio, SunIcon, Wallet, X } from "@/ui/icons";
+import { setTheme, useTheme } from "@/lib/theme";
 import { LinearGradient } from "expo-linear-gradient";
 import { matchTotals, realMatches } from "@shared/stats";
 import * as E from "@shared/engine/engine";
@@ -27,7 +28,7 @@ import { AccountButton, AccountSheet } from "./accountUi";
 import { seriesNames, SeriesNext } from "./Series";
 import { NextGameCard } from "./nextGameUi";
 
-const lbl = [tw`text-[12px] font-medium text-mute`, { letterSpacing: 0.4 }];
+const lbl = () => [tw`text-[12px] font-medium text-mute`, { letterSpacing: 0.4 }];
 /** One match row for live and finished matches alike, laid out like a score app: header, two team lines, a status line. */
 export function MatchCard({ m, onLongPress }: { m: Match; onLongPress?: () => void }) {
   const { go } = useStore();
@@ -45,7 +46,7 @@ export function MatchCard({ m, onLongPress }: { m: Match; onLongPress?: () => vo
     <Press onPress={() => go(live ? "live" : m.status === "done" ? "result" : "home", m.id)} onLongPress={onLongPress} style={tw`w-full`}>
       <Card style={tw`py-3`}>
         <View style={tw`mb-1.5 flex-row items-center justify-between`}>
-          <Num style={[lbl, tw`font-medium`]} numberOfLines={1}>{meta}</Num>
+          <Num style={[lbl(), tw`font-medium`]} numberOfLines={1}>{meta}</Num>
           <View style={tw`flex-row items-center gap-2`}>
             {m.demo && <View style={tw`rounded-full border border-line px-2 py-0.5`}><Txt style={tw`text-[11px] font-semibold text-mute`}>Demo</Txt></View>}
             {live ? <LivePill /> : <Txt style={tw`text-[11px] font-semibold text-mute`}>Result</Txt>}
@@ -111,7 +112,7 @@ function BackupPromo({ onSignIn }: { onSignIn: () => void }) {
     else if (r.error) setErr(r.error);
   };
   return (
-    <View style={[tw`rounded-[20px] p-3.5`, { backgroundColor: C.sunSoft, borderWidth: 1, borderColor: "rgba(255,138,61,0.35)" }]}>
+    <View style={[tw`rounded-[20px] p-3.5`, { backgroundColor: C.sunSoft, borderWidth: 1, borderColor: C.sunLine }]}>
       <View style={tw`flex-row items-center gap-3`}>
         <CloudUpload size={20} color={C.sun} strokeWidth={2} />
         <View style={tw`flex-1`}>
@@ -132,6 +133,7 @@ function BackupPromo({ onSignIn }: { onSignIn: () => void }) {
 
 export default function Home() {
   const { matches, go, watchMatch, series, me, openPlayer, setMe } = useStore();
+  const mode = useTheme((s) => s.mode);
   const tip = tipLink(process.env.EXPO_PUBLIC_TIP_UPI, "Sahil Chalke");
   const top = useSafeAreaInsets().top;
   const going = series.filter((s) => { const sc = seriesScore(s, matches); return sc.current || sc.next !== null; }).slice(0, 2);
@@ -166,10 +168,14 @@ export default function Home() {
       <View style={[tw`px-5`, { paddingTop: Math.max(22, top + 10) }]}>
         {/* Buttons get their own row so the headline keeps the full width and never wraps word by word. */}
         <View style={tw`flex-row items-center justify-between gap-3`}>
-          <Txt style={[lbl, tw`flex-1`]} numberOfLines={2}>Gully scorer · {weekday} <Num style={[lbl, tw`font-medium`]}>{day}</Num></Txt>
+          <Txt style={[lbl(), tw`flex-1`]} numberOfLines={2}>Gully scorer · {weekday} <Num style={[lbl(), tw`font-medium`]}>{day}</Num></Txt>
           <View style={tw`flex-row items-center gap-2`}>
             <Press onPress={() => setHelp(true)} accessibilityLabel="Help" style={tw`h-11 w-11 items-center justify-center rounded-full border border-line bg-panel`}>
               <CircleHelp size={19} color={C.fg} strokeWidth={2} />
+            </Press>
+            <Press onPress={() => { const next = mode === "light" ? "dark" : "light"; track(EV.theme_set, { mode: next }); setTheme(next); }}
+              accessibilityLabel={mode === "light" ? "Dark mode" : "Light mode"} style={tw`h-11 w-11 items-center justify-center rounded-full border border-line bg-panel`}>
+              {mode === "light" ? <Moon size={19} color={C.fg} strokeWidth={2} /> : <SunIcon size={19} color={C.fg} strokeWidth={2} />}
             </Press>
             <AccountButton />
           </View>
@@ -191,8 +197,8 @@ export default function Home() {
       <View style={tw`gap-3 px-4 pt-4`}>
         <View style={tw`flex-row gap-2.5`}>
           <Press onPress={() => go("setup")} accessibilityLabel="Start new match" style={[{ flex: 1.4, borderRadius: 20, shadowColor: C.sun, shadowOpacity: 0.55, shadowRadius: 18, shadowOffset: { width: 0, height: 6 }, elevation: 10 }]}>
-            <LinearGradient colors={["#ffb070", C.sun, C.ember]} locations={[0, 0.45, 1]} start={{ x: 0, y: 0 }} end={{ x: 0.4, y: 1 }}
-              style={[tw`h-[104px] overflow-hidden rounded-[20px] p-3.5 justify-between`, { borderWidth: 1, borderColor: "#ffd2ad" }]}>
+            <LinearGradient colors={[C.sunHi, C.sun, C.ember]} locations={[0, 0.45, 1]} start={{ x: 0, y: 0 }} end={{ x: 0.4, y: 1 }}
+              style={[tw`h-[104px] overflow-hidden rounded-[20px] p-3.5 justify-between`, { borderWidth: 1, borderColor: C.sunHi }]}>
               <LinearGradient colors={["rgba(255,255,255,0.55)", "rgba(255,255,255,0.08)"]} pointerEvents="none"
                 style={[tw`absolute left-0 right-0 top-0 h-[46px]`, { borderTopLeftRadius: 20, borderTopRightRadius: 20, borderBottomLeftRadius: 60, borderBottomRightRadius: 60 }]} />
               <View pointerEvents="none" style={[tw`absolute`, { right: -20, bottom: -26, opacity: 0.85, transform: [{ rotate: "-18deg" }] }]}><TapeBall size={76} tone="ink" /></View>

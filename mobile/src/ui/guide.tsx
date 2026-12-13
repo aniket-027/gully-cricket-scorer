@@ -17,7 +17,7 @@ export function FirstBallCoach({ show }: { show: boolean }) {
   useEffect(() => { if (!show && !seen) { set("gully-coach-live"); setSeen(true); } }, [show, seen]);
   if (seen || !show) return null;
   return (
-    <View style={[tw`mt-2 flex-row items-center gap-3 rounded-2xl px-3 py-2.5`, { backgroundColor: C.sunSoft, borderWidth: 1, borderColor: "rgba(255,138,61,0.35)" }]}>
+    <View style={[tw`mt-2 flex-row items-center gap-3 rounded-2xl px-3 py-2.5`, { backgroundColor: C.sunSoft, borderWidth: 1, borderColor: C.sunLine }]}>
       <Lightbulb size={18} color={C.sun} strokeWidth={2.2} />
       <Txt style={tw`flex-1 text-[13px] leading-5 text-teal`}>Tap what happened on each ball. Wrong tap? Hit Undo.</Txt>
       <Press onPress={() => { set("gully-coach-live"); setSeen(true); }} accessibilityLabel="Dismiss tip"><X size={16} color={C.mute} strokeWidth={2.2} /></Press>
@@ -38,7 +38,7 @@ export function LiveTips({ legal, ballsThisOver, canChangeOvers }: { legal: numb
   if (!tip) return null;
   const dismiss = () => { set(tipKey(tip)); setSeen((s) => new Set([...(s ?? []), tip])); };
   return (
-    <View style={[tw`mt-2 flex-row items-center gap-3 rounded-2xl px-3 py-2.5`, { backgroundColor: C.sunSoft, borderWidth: 1, borderColor: "rgba(255,138,61,0.35)" }]}>
+    <View style={[tw`mt-2 flex-row items-center gap-3 rounded-2xl px-3 py-2.5`, { backgroundColor: C.sunSoft, borderWidth: 1, borderColor: C.sunLine }]}>
       <Lightbulb size={18} color={C.sun} strokeWidth={2.2} />
       <Txt style={tw`flex-1 text-[13px] leading-5 text-teal`}>{LIVE_TIPS[tip]}</Txt>
       <Press onPress={dismiss} accessibilityLabel="Got it, hide this tip" hitSlop={12} haptic={false}><X size={16} color={C.mute} strokeWidth={2.2} /></Press>
