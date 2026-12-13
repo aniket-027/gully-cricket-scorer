@@ -21,6 +21,8 @@ import { GlossaryLink } from "@/ui/guide";
 import { flipCoin, noToss, tossWon } from "@shared/toss";
 import { C, Badge, ButtonRow, Card, GhostButton, Header, Num, Page, Press, PrimaryButton, SectionTitle, Segmented, Sheet, Txt, tw } from "@/ui/ui";
 import { OpenersSheet, SoloTurnSheet } from "./sheets";
+import { AddToSquads, PickPlayersSheet, SquadChips } from "./squadPick";
+import type { Squad } from "@shared/squadPick";
 import { ChaseCard, FairStrip, Field, FrenchFirst, OversCard, PairsCard, PairsStartSheet, PresetRow, RulesCardView, RulesEditor } from "./setupParts";
 
 /** Splits "Rahul, Amit\nSam" into names, so a squad can be pasted in one go. */
@@ -35,17 +37,18 @@ function Chip({ onPress, active, icon: I, children }: { onPress: () => void; act
   );
 }
 
-function TeamCard({ label, name, setName, names, setNames, size, setSize, locked, lockName, other, known }: {
+function TeamCard({ label, name, setName, names, setNames, size, setSize, locked, lockName, other, otherNames, known }: {
   label: string; name: string; setName: (s: string) => void; names: string[]; setNames: (n: string[]) => void;
-  size: number; setSize: (n: number) => void; locked?: boolean; lockName?: boolean; other: string; known: string[];
+  size: number; setSize: (n: number) => void; locked?: boolean; lockName?: boolean; other: string; otherNames: string[]; known: string[];
 }) {
-  const saved = useStore((s) => s.teams).filter((t) => t.name !== other);
   const [v, setV] = useState("");
   const [nameFocus, setNameFocus] = useState(false);
+  const [squad, setSquad] = useState<Squad | null>(null);
+  const [recent, setRecent] = useState<string[]>([]);
   const add = (list: string[]) => {
     const have = new Set(names.map((n) => n.toLowerCase()));
     const fresh = list.filter((n) => !have.has(n.toLowerCase()) && have.add(n.toLowerCase()));
-    if (fresh.length) setNames([...names, ...fresh]);
+    if (fresh.length) { setNames([...names, ...fresh]); setRecent((r) => [...r, ...fresh]); }
   };
   const submit = () => { add(splitNames(v)); setV(""); };
   const unnamed = Math.max(0, size - names.length);
@@ -64,17 +67,10 @@ function TeamCard({ label, name, setName, names, setNames, size, setSize, locked
           </View>
         )}
       </View>
-      {!fixedName && saved.length > 0 && (
-        <View style={tw`mt-3`}>
-          <Txt style={tw`mb-2 text-[12px] font-medium text-mute`}>Your teams</Txt>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={tw`gap-2 pb-1`}>
-            {saved.map((t) => (
-              <Chip key={t.id} active={t.name === name} onPress={() => { setName(t.name); setNames(t.players.map((p) => p.name)); }}>
-                {t.name} <Num style={tw`text-[12px] font-medium text-mute`}>· {t.players.length}</Num>
-              </Chip>
-            ))}
-          </ScrollView>
-        </View>
+      {!locked && <SquadChips label="Your teams and groups, tap to pick players" onPick={setSquad} />}
+      {squad && (
+        <PickPlayersSheet squad={squad} team={names} taken={otherNames} takenLabel={other || "the other team"} onClose={() => setSquad(null)}
+          onDone={(next) => { setNames(next); if (!name.trim() && !fixedName && squad.kind === "team") setName(squad.name); }} />
       )}
       <View style={tw`mt-3 flex-row flex-wrap gap-2`}>
         {names.map((n) => (
@@ -102,6 +98,7 @@ function TeamCard({ label, name, setName, names, setNames, size, setSize, locked
             <Txt style={tw`text-[14px] font-semibold text-fg`}>Add</Txt>
           </Press>
         </View>
+        <AddToSquads names={recent.filter((n) => names.includes(n))} onDone={() => setRecent([])} />
         {suggestNames(known, typedName(v)).length > 0 && (
           <View style={tw`mt-2 flex-row flex-wrap gap-2`}>
             {suggestNames(known, typedName(v)).map((n) => <Chip key={n} icon={Plus} onPress={() => { add([n]); setV(withoutTypedName(v)); }}>{n}</Chip>)}
@@ -170,30 +167,21 @@ function PickPlayers({ names, chosen, onClose, onSplit, onFair }: {
 
 /** Solo: one list of everyone playing, in batting order. Saved teams and past names add in one tap. */
 function SoloPlayers({ names, setNames, known }: { names: string[]; setNames: (n: string[]) => void; known: string[] }) {
-  const saved = useStore((s) => s.teams);
   const [v, setV] = useState("");
+  const [squad, setSquad] = useState<Squad | null>(null);
+  const [recent, setRecent] = useState<string[]>([]);
   const add = (list: string[]) => {
     const have = new Set(names.map((n) => n.toLowerCase()));
     const fresh = list.filter((n) => !have.has(n.toLowerCase()) && have.add(n.toLowerCase()));
-    if (fresh.length) setNames([...names, ...fresh]);
+    if (fresh.length) { setNames([...names, ...fresh]); setRecent((r) => [...r, ...fresh]); }
   };
   const submit = () => { add(splitNames(v)); setV(""); };
   return (
     <Card>
       <Txt style={tw`text-[17px] font-semibold text-fg`}>Who's playing?</Txt>
       <Txt style={tw`mt-0.5 text-[13px] text-mute`}>Everyone bats on their own. Most runs wins.</Txt>
-      {saved.length > 0 && (
-        <View style={tw`mt-3`}>
-          <Txt style={tw`mb-2 text-[12px] font-medium text-mute`}>Your teams, tap to add everyone</Txt>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={tw`gap-2 pb-1`}>
-            {saved.map((t) => (
-              <Chip key={t.id} icon={Plus} onPress={() => add(t.players.map((p) => p.name))}>
-                {t.name} <Num style={tw`text-[12px] font-medium text-mute`}>· {t.players.length}</Num>
-              </Chip>
-            ))}
-          </ScrollView>
-        </View>
-      )}
+      <SquadChips label="Your teams and groups, tap to pick players" onPick={setSquad} />
+      {squad && <PickPlayersSheet squad={squad} team={names} onClose={() => setSquad(null)} onDone={setNames} />}
       <View style={tw`mt-3 flex-row flex-wrap gap-2`}>
         {names.map((n) => (
           <View key={n} style={tw`flex-row min-h-10 items-center rounded-full border border-line bg-key pl-3.5`}>
@@ -217,6 +205,7 @@ function SoloPlayers({ names, setNames, known }: { names: string[]; setNames: (n
           <Txt style={tw`text-[14px] font-semibold text-fg`}>Add</Txt>
         </Press>
       </View>
+      <AddToSquads names={recent.filter((n) => names.includes(n))} onDone={() => setRecent([])} />
       {suggestNames(known, typedName(v)).length > 0 && (
         <View style={tw`mt-2 flex-row flex-wrap gap-2`}>
           {suggestNames(known, typedName(v)).map((n) => <Chip key={n} icon={Plus} onPress={() => { add([n]); setV(withoutTypedName(v)); }}>{n}</Chip>)}
@@ -509,7 +498,7 @@ export default function Setup() {
           {solo ? (
             <SoloPlayers names={soloNames} setNames={setSoloNames} known={known} />
           ) : <>
-          <TeamCard label="Team A" name={a} setName={setA} names={na} setNames={setNa} size={sa} setSize={setSa} locked={!!cup} lockName={!!series} other={b} known={known} />
+          <TeamCard label="Team A" name={a} setName={setA} names={na} setNames={setNa} size={sa} setSize={setSa} locked={!!cup} lockName={!!series} other={b} otherNames={nb} known={known} />
           <View style={tw`flex-row flex-wrap items-center justify-center gap-3`}>
             <Txt style={tw`text-[13px] font-medium text-mute`}>vs</Txt>
             {!cup && !series && na.length + nb.length >= 2 && <>
@@ -525,7 +514,7 @@ export default function Setup() {
               <Txt style={tw`text-[14px] font-medium text-fg`}>Pick today's players from <Num style={tw`text-[13px]`}>{pool.length}</Num> saved</Txt>
             </Press>
           )}
-          <TeamCard label="Team B" name={b} setName={setB} names={nb} setNames={setNb} size={sb} setSize={setSb} locked={!!cup} lockName={!!series} other={a} known={known} />
+          <TeamCard label="Team B" name={b} setName={setB} names={nb} setNames={setNb} size={sb} setSize={setSb} locked={!!cup} lockName={!!series} other={a} otherNames={na} known={known} />
           {mode === "pairs" && <>
             <PairsCard team={a || "Team A"} names={padded(na, sa)} common={common} setNames={setNa} />
             <PairsCard team={b || "Team B"} names={padded(nb, sb)} common={common} setNames={setNb} />

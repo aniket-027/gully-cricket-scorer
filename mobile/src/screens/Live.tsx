@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { AccessibilityInfo, Animated, Easing, ScrollView, StyleSheet, View, useWindowDimensions, type ScrollViewInstance } from "react-native";
+import { AccessibilityInfo, Animated, BackHandler, Easing, ScrollView, StyleSheet, View, useWindowDimensions, type ScrollViewInstance } from "react-native";
 import { useKeepAwake } from "expo-keep-awake";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ArrowLeftRight, ChevronLeft, ChevronRight, ClipboardList, Heart, Lightbulb, Mic, MicOff, MoreHorizontal, Radio, Redo2, Star, Timer, Undo2, type LucideIcon } from "@/ui/icons";
@@ -58,6 +58,7 @@ export default function Live() {
   const [missed, setMissed] = useState(false);
   const [wall, setWall] = useState<Surface | null>(null);
   const [ot, setOt] = useState(0);
+  const [leaving, setLeaving] = useState(false);
   const [didRun, setDidRun] = useState<BallInput | null>(null);
   const [wagon, setWagon] = useState<{ idx: number; evIdx: number } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -136,6 +137,14 @@ export default function Live() {
   const locked = !!m && !canScore(m);
   useEffect(() => () => stopRef.current(), []);
   useEffect(() => { if (locked && mic) { stopRef.current(); setMic(false); } }, [locked, mic]);
+  // A stray Back mid-match used to drop straight to Home; ask first while the match is still being scored here.
+  const mustAsk = !!m && m.status === "live" && !m.practice && !locked;
+  const askLeave = () => (mustAsk ? setLeaving(true) : go("home"));
+  useEffect(() => {
+    if (!mustAsk) return;
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => { setLeaving(true); return true; });
+    return () => sub.remove();
+  }, [mustAsk]);
   if (!m || !m.innings.length) return <NotFound what="match" />;
 
   const idx = m.innings.length - 1, inn = m.innings[idx], st = E.replay(m, idx);
@@ -316,7 +325,7 @@ export default function Live() {
         }}>
         <View style={[tw`w-full self-center px-5`, { maxWidth: 480, paddingTop: fit ? insets.top + 4 : Math.max(14, insets.top + 6) }]}>
           <View style={tw`flex-row items-center justify-between gap-3`}>
-            <IconButton icon={ChevronLeft} onPress={() => (practice ? skipPractice() : go("home"))} label={practice ? "Skip practice" : "Back"} size={38} />
+            <IconButton icon={ChevronLeft} onPress={() => (practice ? skipPractice() : askLeave())} label={practice ? "Skip practice" : "Back"} size={38} />
             <View style={tw`flex-1 items-center`}>
               {solo ? (
                 <Txt style={tw`text-[13px] text-teal`} numberOfLines={1}>{name(inn.striker)} {m.status === "live" ? "batting" : "· turn over"}</Txt>
@@ -623,6 +632,7 @@ export default function Live() {
           : test
           ? <>{batTeam.name} declare on <B>{st.runs}/{st.wickets}</B>. {fieldTeam.name} bat next. You can undo it.</>
           : <>{batTeam.name} finish on <B>{st.runs}/{st.wickets}</B> in <B>{E.oversText(st.legal, bpo)}</B> overs.{tgt !== null ? " That ends the match." : ""} You can undo it.</>}</Body>} />}
+      {leaving && <ConfirmSheet title="Leave the match?" body="The match is saved. Open it from Home to carry on scoring." yes="Leave" onYes={() => go("home")} onClose={() => setLeaving(false)} />}
       {stopping && <ConfirmSheet title="Stop the match?" yes="Call it a draw" danger onClose={() => setStopping(false)}
         onYes={() => { put(E.stopMatch(m)); setStopping(false); setPickBowler(false); useStore.setState({ redo: [] }); }}
         body={<Body>Ends as a draw. You can undo it.</Body>} />}
