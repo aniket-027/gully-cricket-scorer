@@ -62,8 +62,21 @@ export function seriesAwards(s: Series, matches: Match[], rows = seriesPlayers(s
   add("Most sixes", topBy(rows, (p) => p.sixes > 0, (a, b) => b.sixes - a.sixes || b.runs - a.runs), (p) => plural(p.sixes, "six", "sixes"));
   add("Best economy", topBy(rows, (p) => p.legal >= POINTS.minBalls * 2, (a, b) => a.conceded / a.legal - b.conceded / b.legal || b.legal - a.legal),
     (p) => `${((p.conceded * 6) / p.legal).toFixed(1)} an over`);
-  add("Safe hands", topBy(rows, (p) => p.catches > 0, (a, b) => b.catches - a.catches || b.runOuts - a.runOuts), (p) => plural(p.catches, "catch", "catches"));
+  const field = (p: SeriesPlayer) => p.catches + p.runOuts + p.stumpings;
+  add("Safe hands", topBy(rows, (p) => field(p) > 0, (a, b) => field(b) - field(a) || b.catches - a.catches), (p) => {
+    const bits = [
+      p.catches ? plural(p.catches, "catch", "catches") : "",
+      p.runOuts ? plural(p.runOuts, "run out") : "",
+      p.stumpings ? plural(p.stumpings, "stumping") : "",
+    ].filter(Boolean);
+    return `${plural(field(p), "dismissal")} (${bits.join(", ")})`;
+  });
   return out;
+}
+
+export function playerOfTheSeries(s: Series, matches: Match[]): SeriesPlayer | null {
+  const top = seriesPlayers(s, matches)[0];
+  return top && top.points > 0 ? top : null;
 }
 
 export function seriesMatchLines(s: Series, matches: Match[]): SeriesMatchLine[] {
