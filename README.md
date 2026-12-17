@@ -1,6 +1,6 @@
 # Gully Cricket Scorer (Personal Fork)
 
-A standalone, independently maintained fork of **Gully Cricket Scorer** by **Sahil Chalke** (`Sahilll15/gully-cricket-scorer`), hosted on GitHub Pages at [aniket-027.github.io/gully-cricket-scorer](https://aniket-027.github.io/gully-cricket-scorer/) for our friend group's match archive and stats.
+A standalone, independently maintained fork of **Gully Cricket Scorer** by **Sahil Chalke** (`Sahilll15/gully-cricket-scorer`), for my friend group's match archive and stats.
 
 > **Credit to the original creator**  
 > All core features—the ball-by-ball event engine, voice scoring, gully rules, scorecards, charts, cups, series framework, Gully Book layout, and UI—were built by **Sahil Chalke** (`@chalkesahil.ai`).  
