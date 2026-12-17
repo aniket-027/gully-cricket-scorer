@@ -14,6 +14,11 @@ import {
 
 const label = "text-xs font-medium text-mute";
 const n = (v: number) => v.toLocaleString("en-IN");
+const ord = (v: number) => {
+  const r = v % 100;
+  if (r >= 11 && r <= 13) return `${v}th`;
+  return `${v}${v % 10 === 1 ? "st" : v % 10 === 2 ? "nd" : v % 10 === 3 ? "rd" : "th"}`;
+};
 type Pair = [string, string];
 
 /** One quiet card per section when there is nothing to show yet. */
@@ -200,6 +205,8 @@ function Fame({ d, fmt }: { d: BookData; fmt: Fmt }) {
   const { go, openPlayer } = useStore();
   const [fast, setFast] = useState(false);
   const [fastTab, setFastTab] = useState<"runs" | "wickets">("runs");
+  const [partOpen, setPartOpen] = useState(false);
+  const [partTab, setPartTab] = useState<"stands" | "pairs">("stands");
   if (!d.o.played) return <Empty title="The book is empty" body={emptyBook(fmt)} />;
   const heroes = d.heroes.filter((h) => h.key !== "best" && h.matchId);
   const groups = recordGroups(d.rec);
@@ -244,7 +251,76 @@ function Fame({ d, fmt }: { d: BookData; fmt: Fmt }) {
         </div>
       </div>
     )}
-    {!groups.length && !heroes.length && <Empty title="No records yet" body="Finish a match and the first records get set. Then the fun is breaking them." />}
+    {(d.partnerships.highest || d.partnerships.topPairs.length > 0) && (
+      <div className="space-y-2">
+        <p className={cx("px-1", label)}>Partnerships</p>
+        <div className="grid grid-cols-2 gap-2">
+          {d.partnerships.highest && (() => {
+            const h = d.partnerships.highest;
+            return (
+              <button onClick={() => go("scorecard", h.matchId)} aria-label="Highest partnership, open scorecard"
+                className="press flex min-w-0 flex-col rounded-2xl border border-line bg-panel p-3 text-left">
+                <span className={cx("block", label)}>Highest partnership</span>
+                <span className="block truncate text-2xl font-extrabold text-fg tabular-nums">{h.runs}{h.unbroken ? "*" : ""}</span>
+                <span className="block text-xs text-mute">{ord(h.wicket)} wkt · {plural(h.balls, "ball")}</span>
+                <span className="mt-1 block truncate text-sm font-semibold text-fg">{h.a} &amp; {h.b}</span>
+                <span className="block truncate text-[11px] text-mute">{h.aRuns} + {h.bRuns}{h.extras > 0 ? ` + ${h.extras} ext` : ""} · {dateText(h.date)}</span>
+              </button>
+            );
+          })()}
+          {d.partnerships.topPairs[0] && (() => {
+            const bp = d.partnerships.topPairs[0];
+            return (
+              <button onClick={() => go("scorecard", bp.bestMatchId)} aria-label="Most pair runs, open best stand scorecard"
+                className="press flex min-w-0 flex-col rounded-2xl border border-line bg-panel p-3 text-left">
+                <span className={cx("block", label)}>Most pair runs</span>
+                <span className="block truncate text-2xl font-extrabold text-fg tabular-nums">{bp.runs}</span>
+                <span className="block text-xs text-mute">{plural(bp.stands, "stand")} · best {bp.best}{bp.bestUnbroken ? "*" : ""}</span>
+                <span className="mt-1 block truncate text-sm font-semibold text-fg">{bp.a} &amp; {bp.b}</span>
+                <span className="block truncate text-[11px] text-mute">{plural(bp.balls, "ball")} together</span>
+              </button>
+            );
+          })()}
+        </div>
+        {(d.partnerships.topStands.length > 1 || d.partnerships.topPairs.length > 1) && (<>
+          <More open={partOpen} set={setPartOpen} more="Top 5 partnerships" less="Hide top 5 partnerships" />
+          {partOpen && (
+            <div className="space-y-2">
+              {d.partnerships.topStands.length > 0 && d.partnerships.topPairs.length > 0 && (
+                <Segmented value={partTab} set={setPartTab} items={[{ v: "stands", label: "Single stand" }, { v: "pairs", label: "Career pairs" }]} />
+              )}
+              <Card className="!p-0 overflow-hidden">
+                {(partTab === "stands" || !d.partnerships.topPairs.length) ? d.partnerships.topStands.map((p, i) => (
+                  <button key={`${p.matchId}-${p.wicket}-${p.a}-${p.b}-${i}`} onClick={() => go("scorecard", p.matchId)}
+                    className="press flex min-h-14 w-full items-center gap-3 border-t border-line px-4 py-2.5 text-left first:border-0">
+                    <span className={cx("w-5 text-sm font-bold tabular-nums", i ? "text-mute" : "text-sun")}>{i + 1}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-semibold text-fg">{p.a} &amp; {p.b}</span>
+                      <span className="block truncate text-xs text-mute">{p.aRuns} + {p.bRuns}{p.extras > 0 ? ` + ${p.extras} ext` : ""} · {ord(p.wicket)} wkt · {dateText(p.date)}</span>
+                    </span>
+                    <span className="shrink-0 text-right tabular-nums">
+                      <span className="block text-lg font-extrabold text-fg">{p.runs}{p.unbroken ? "*" : ""}</span>
+                      <span className="block text-[11px] text-mute">{p.balls} balls</span>
+                    </span>
+                  </button>
+                )) : d.partnerships.topPairs.map((p, i) => (
+                  <button key={`${p.a}-${p.b}`} onClick={() => go("scorecard", p.bestMatchId)}
+                    className="press flex min-h-14 w-full items-center gap-3 border-t border-line px-4 py-2.5 text-left first:border-0">
+                    <span className={cx("w-5 text-sm font-bold tabular-nums", i ? "text-mute" : "text-sun")}>{i + 1}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-semibold text-fg">{p.a} &amp; {p.b}</span>
+                      <span className="block truncate text-xs text-mute">{plural(p.stands, "stand")} · {plural(p.balls, "ball")} · best {p.best}{p.bestUnbroken ? "*" : ""}</span>
+                    </span>
+                    <span className="shrink-0 text-xl font-extrabold text-fg tabular-nums">{p.runs}</span>
+                  </button>
+                ))}
+              </Card>
+            </div>
+          )}
+        </>)}
+      </div>
+    )}
+    {!groups.length && !heroes.length && !d.partnerships.highest && <Empty title="No records yet" body="Finish a match and the first records get set. Then the fun is breaking them." />}
     {(speed.length > 0 || wicketSpeed.length > 0) && (<>
       <More open={fast} set={setFast} more="Fastest to career milestones" less="Hide fastest to career milestones" />
       {fast && (
@@ -430,6 +506,8 @@ function Rivals({ d, fmt }: { d: BookData; fmt: Fmt }) {
   const players = useMemo(() => playerPool(matches, teams), [matches, teams]);
   const teamNames = teams.map((t) => t.name);
   const [duelPick, setDuelPick] = useState<Pair | null>(null), [teamPick, setTeamPick] = useState<Pair | null>(null);
+  const [muOpen, setMuOpen] = useState(false);
+  const [muTab, setMuTab] = useState<"career" | "inn" | "outs">("career");
   const duel = duelPick ?? d.duel, rival = teamPick ?? d.rival;
   const h = useMemo(() => (duel ? headToHead(matches, duel[0], duel[1], fmt) : null), [matches, duel, fmt]);
   const r = useMemo(() => (rival ? rivalry(matches, rival[0], rival[1], fmt) : null), [matches, rival, fmt]);
@@ -439,7 +517,89 @@ function Rivals({ d, fmt }: { d: BookData; fmt: Fmt }) {
       action={<button onClick={() => go("teams")} className="press min-h-12 rounded-2xl border-2 border-line px-5 font-semibold text-fg">Go to teams</button>} />;
   }
   const biggest = (x: Rec | null, y: Rec | null) => [x?.text, y?.text].filter(Boolean).join(". ") || "No wins yet";
+  const topBat = d.matchups.topScorers[0] ?? null;
+  const topInn = d.matchups.topInnings[0] ?? null;
+  const topBowl = d.matchups.topDismissals[0] ?? null;
+  const hasMatchups = !!(topBat || topInn || topBowl);
+  const loadDuel = (a: string, b: string) => { track(EV.head_to_head); setDuelPick([a, b]); };
   return (<>
+    {hasMatchups && (
+      <div className="space-y-2 pb-2">
+        <p className={cx("px-1", label)}>Matchup records</p>
+        <div className="grid grid-cols-2 gap-2">
+          {topBat && (
+            <button onClick={() => loadDuel(topBat.batter, topBat.bowler)}
+              className="press flex min-w-0 flex-col rounded-2xl border border-line bg-panel p-3 text-left">
+              <span className={cx("block", label)}>Most runs vs bowler</span>
+              <span className="block truncate text-2xl font-extrabold text-fg tabular-nums">{topBat.runs}</span>
+              <span className="block text-xs text-mute">{plural(topBat.balls, "ball")} · SR {topBat.strikeRate.toFixed(0)}</span>
+              <span className="mt-1 block truncate text-sm font-semibold text-fg">{topBat.batter}</span>
+              <span className="block truncate text-[11px] text-mute">off {topBat.bowler}{topBat.dismissals ? ` · ${plural(topBat.dismissals, "out")}` : ""}</span>
+            </button>
+          )}
+          {topBowl && (
+            <button onClick={() => loadDuel(topBowl.batter, topBowl.bowler)}
+              className="press flex min-w-0 flex-col rounded-2xl border border-line bg-panel p-3 text-left">
+              <span className={cx("block", label)}>Most outs vs batter</span>
+              <span className="block truncate text-2xl font-extrabold text-fg tabular-nums">{topBowl.dismissals}</span>
+              <span className="block text-xs text-mute">{plural(topBowl.runs, "run")} · {plural(topBowl.balls, "ball")}</span>
+              <span className="mt-1 block truncate text-sm font-semibold text-fg">{topBowl.bowler}</span>
+              <span className="block truncate text-[11px] text-mute">dismissed {topBowl.batter}</span>
+            </button>
+          )}
+        </div>
+        {topInn && (
+          <button onClick={() => go("scorecard", topInn.matchId)}
+            className="press flex w-full items-center justify-between gap-2 rounded-2xl border border-line bg-panel px-3 py-2.5 text-left">
+            <span className="min-w-0 flex-1 truncate text-xs text-mute">
+              Best in 1 inn: <span className="font-semibold text-fg">{topInn.batter}</span> {topInn.runs} ({topInn.balls}) off {topInn.bowler}
+            </span>
+            <span className="shrink-0 text-[11px] text-mute">{dateText(topInn.date)}</span>
+          </button>
+        )}
+        <More open={muOpen} set={setMuOpen} more="Top 5 matchups" less="Hide top 5 matchups" />
+        {muOpen && (
+          <div className="space-y-2">
+            <Segmented value={muTab} set={setMuTab} items={[{ v: "career", label: "Career runs" }, { v: "inn", label: "1 innings" }, { v: "outs", label: "Most outs" }]} />
+            <Card className="!p-0 overflow-hidden">
+              {muTab === "career" && d.matchups.topScorers.map((x, i) => (
+                <button key={`${x.batter}-${x.bowler}`} onClick={() => loadDuel(x.batter, x.bowler)}
+                  className="press flex min-h-14 w-full items-center gap-3 border-t border-line px-4 py-2.5 text-left first:border-0">
+                  <span className={cx("w-5 text-sm font-bold tabular-nums", i ? "text-mute" : "text-sun")}>{i + 1}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-semibold text-fg">{x.batter} off {x.bowler}</span>
+                    <span className="block text-xs text-mute">{plural(x.balls, "ball")} · SR {x.strikeRate.toFixed(0)}{x.dismissals ? ` · ${plural(x.dismissals, "out")}` : ""}</span>
+                  </span>
+                  <span className="shrink-0 text-xl font-extrabold text-fg tabular-nums">{x.runs}</span>
+                </button>
+              ))}
+              {muTab === "inn" && d.matchups.topInnings.map((x, i) => (
+                <button key={`${x.matchId}-${x.batter}-${x.bowler}-${i}`} onClick={() => go("scorecard", x.matchId)}
+                  className="press flex min-h-14 w-full items-center gap-3 border-t border-line px-4 py-2.5 text-left first:border-0">
+                  <span className={cx("w-5 text-sm font-bold tabular-nums", i ? "text-mute" : "text-sun")}>{i + 1}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-semibold text-fg">{x.batter} off {x.bowler}</span>
+                    <span className="block text-xs text-mute">{plural(x.balls, "ball")} · {dateText(x.date)}</span>
+                  </span>
+                  <span className="shrink-0 text-xl font-extrabold text-fg tabular-nums">{x.runs}</span>
+                </button>
+              ))}
+              {muTab === "outs" && (d.matchups.topDismissals.length ? d.matchups.topDismissals.map((x, i) => (
+                <button key={`${x.bowler}-${x.batter}`} onClick={() => loadDuel(x.batter, x.bowler)}
+                  className="press flex min-h-14 w-full items-center gap-3 border-t border-line px-4 py-2.5 text-left first:border-0">
+                  <span className={cx("w-5 text-sm font-bold tabular-nums", i ? "text-mute" : "text-sun")}>{i + 1}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-semibold text-fg">{x.bowler} vs {x.batter}</span>
+                    <span className="block text-xs text-mute">{plural(x.runs, "run")} · {plural(x.balls, "ball")}</span>
+                  </span>
+                  <span className="shrink-0 text-xl font-extrabold text-fg tabular-nums">{x.dismissals}</span>
+                </button>
+              )) : <p className="px-4 py-3 text-center text-sm text-mute">No bowler-credited dismissals yet.</p>)}
+            </Card>
+          </div>
+        )}
+      </div>
+    )}
     {canDuel && (<>
       <p className={cx("px-1", label)}>Head to head</p>
       <PairRow pair={duel} names={players} what="player" set={(p) => { track(EV.head_to_head); setDuelPick(p); }} />
