@@ -1,7 +1,7 @@
 import * as E from "../../engine/engine";
 import type { Match } from "../../engine/types";
 import {
-  bestPlayer, busiestDuel, careerSpeed, careerWicketSpeed, finished, ranking, hallOfShame, milestones, overview, playerStreaks, records, teamStreaks,
+  bestPlayer, busiestDuel, careerSpeed, careerWicketSpeed, finished, ranking, hallOfShame, matchupRecords, milestones, overview, partnershipRecords, playerStreaks, records, teamStreaks,
   type HallOfShame, type MilestoneKind, type PlayerMilestones, type Rated, type Rec, type Records, type ShameRow, type SpeedBoard,
 } from "../../records";
 import { seriesMatches, seriesScore, type Series } from "../../engine/series";
@@ -266,7 +266,7 @@ export function bookData(matches: Match[], teams: { name: string }[], fmt: Fmt, 
   const speed = careerSpeed(matches, fmt), wicketSpeed = careerWicketSpeed(matches, fmt);
   const o = overview(matches, fmt), best = bestPlayer(matches, fmt), rec = records(matches, fmt), ms = milestones(matches, fmt);
   return {
-    o, speed, wicketSpeed, seriesRec: seriesRecords(series, matches, fmt),
+    o, speed, wicketSpeed, seriesRec: seriesRecords(series, matches, fmt), partnerships: partnershipRecords(matches, fmt), matchups: matchupRecords(matches, fmt),
     tops: Object.fromEntries(TOP_METRICS.map((t) => [t.v, topList(matches, fmt, t.v, 8, series)])) as Record<TopMetric, TopRow[]>,
     heroes: heroRecords(best, rec, speed), best, why: best ? bestWhy(matches, fmt, best) : null, rec, ms, feed: milestoneFeed(ms),
     shame: hallOfShame(matches, fmt), duel: defaultDuel(matches, fmt), rival: defaultRivalry(matches, teams, fmt), players: playerStreaks(matches, fmt), teams: teamStreaks(matches, teams, fmt),
