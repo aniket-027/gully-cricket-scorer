@@ -17,7 +17,9 @@ import { AddFromGroup, GroupsSheet } from "../groupsUi";
 import { pickPhoto } from "../photoUi";
 import { validPhoto } from "../photo";
 import { recapText } from "../season";
-import { Badge, BottomNav, Card, ConfirmSheet, cx, Header, PrimaryButton, Sheet } from "../ui";
+import { Badge, BottomNav, Card, ConfirmSheet, cx, Header, PrimaryButton, Segmented, Sheet } from "../ui";
+import { playerBestDay, playerPartnerships, playerRivals } from "../records";
+import { dateText, playerBestSeries, plural } from "./book/book";
 
 function TeamEditor({ team, onClose }: { team: SavedTeam; onClose: () => void }) {
   const { putTeam, removeTeam, openPlayer } = useStore();
@@ -209,10 +211,18 @@ function SkillCardView({ c }: { c: SkillCard }) {
   );
 }
 
+const ord = (v: number) => {
+  const r = v % 100;
+  if (r >= 11 && r <= 13) return `${v}th`;
+  return `${v}${v % 10 === 1 ? "st" : v % 10 === 2 ? "nd" : v % 10 === 3 ? "rd" : "th"}`;
+};
+
 export function PlayerProfile() {
-  const { matches, player, go, infos } = useStore();
+  const { matches, series, player, go, openPlayer, infos } = useStore();
   const [editing, setEditing] = useState(false);
   const [year, setYear] = useState<number | null>(null);
+  const [partOpen, setPartOpen] = useState(false);
+  const [partTab, setPartTab] = useState<"stands" | "partners">("stands");
   if (!player) return null;
   const years = yearsPlayed(matches, player, "limited");
   const pool = filterMatches(matches, "limited", year);
@@ -220,6 +230,12 @@ export function PlayerProfile() {
   const info = infos[player.trim().toLowerCase()] ?? {};
   const line = infoLine(info);
   const card = skillCard(pool, player, "limited", info);
+  const rivals = playerRivals(pool, player, "limited");
+  const parts = playerPartnerships(pool, player, "limited");
+  const bestDay = playerBestDay(pool, player, "limited");
+  const bestSer = playerBestSeries(series, pool, matches, player, "limited");
+  const hasRivals = !!(rivals.nemesis || rivals.bunny || rivals.favoriteBowler);
+  const hasBest = !!(bestDay.runs || bestDay.wickets || bestSer.runs || bestSer.wickets);
   const share = () => { track(EV.share, { what: "skill_card" }); window.open("https://wa.me/?text=" + encodeURIComponent(skillCardText(card)), "_blank"); };
   const recapYear = year ?? new Date().getFullYear();
   const recap = recapText(matches, player, recapYear, `${location.origin}${import.meta.env.BASE_URL}`);
@@ -275,6 +291,150 @@ export function PlayerProfile() {
           <p className="mb-3 text-sm font-semibold text-teal">Fielding</p>
           <div className="grid grid-cols-3 gap-2">{stat("Catches", p.catches)}{stat("Run outs", p.runOuts)}{stat("Stumpings", p.stumpings)}</div>
         </Card>
+        {hasBest && (
+          <Card>
+            <p className="mb-3 text-sm font-semibold text-teal">Best day &amp; series</p>
+            <div className="grid grid-cols-2 gap-2">
+              {bestDay.runs && (
+                <button onClick={() => go("scorecard", bestDay.runs!.bestMatchId)} className="press min-w-0 rounded-2xl bg-key p-3 text-left">
+                  <span className="block text-[11px] font-medium text-mute">Best day · runs</span>
+                  <span className="block text-2xl font-extrabold text-fg tabular-nums">{bestDay.runs.runs}</span>
+                  <span className="block truncate text-xs text-mute">{plural(bestDay.runs.balls, "ball")} · {dateText(bestDay.runs.date)}</span>
+                  <span className="block text-[11px] text-mute">{plural(bestDay.runs.matches, "match", "matches")}</span>
+                </button>
+              )}
+              {bestDay.wickets && (
+                <button onClick={() => go("scorecard", bestDay.wickets!.bestMatchId)} className="press min-w-0 rounded-2xl bg-key p-3 text-left">
+                  <span className="block text-[11px] font-medium text-mute">Best day · wickets</span>
+                  <span className="block text-2xl font-extrabold text-fg tabular-nums">{bestDay.wickets.wickets}</span>
+                  <span className="block truncate text-xs text-mute">{plural(bestDay.wickets.conceded, "run")} · {dateText(bestDay.wickets.date)}</span>
+                  <span className="block text-[11px] text-mute">{plural(bestDay.wickets.matches, "match", "matches")}</span>
+                </button>
+              )}
+              {bestSer.runs && (
+                <button onClick={() => { useStore.setState({ seriesId: bestSer.runs!.seriesId }); go("series"); }} className="press min-w-0 rounded-2xl bg-key p-3 text-left">
+                  <span className="block text-[11px] font-medium text-mute">Best series · runs</span>
+                  <span className="block text-2xl font-extrabold text-fg tabular-nums">{bestSer.runs.runs}</span>
+                  <span className="block truncate text-xs text-mute">{plural(bestSer.runs.balls, "ball")}</span>
+                  <span className="block truncate text-[11px] text-mute">{bestSer.runs.seriesName}</span>
+                </button>
+              )}
+              {bestSer.wickets && (
+                <button onClick={() => { useStore.setState({ seriesId: bestSer.wickets!.seriesId }); go("series"); }} className="press min-w-0 rounded-2xl bg-key p-3 text-left">
+                  <span className="block text-[11px] font-medium text-mute">Best series · wickets</span>
+                  <span className="block text-2xl font-extrabold text-fg tabular-nums">{bestSer.wickets.wickets}</span>
+                  <span className="block truncate text-xs text-mute">{plural(bestSer.wickets.conceded, "run")}</span>
+                  <span className="block truncate text-[11px] text-mute">{bestSer.wickets.seriesName}</span>
+                </button>
+              )}
+            </div>
+          </Card>
+        )}
+        {hasRivals && (
+          <Card className="!p-0 overflow-hidden">
+            <p className="px-4 pb-1 pt-3 text-sm font-semibold text-teal">Matchups &amp; nemesis</p>
+            {rivals.nemesis && (
+              <button onClick={() => openPlayer(rivals.nemesis!.bowler)} className="press flex min-h-14 w-full items-center gap-3 border-t border-line px-4 py-2.5 text-left first:border-0">
+                <Badge name={rivals.nemesis.bowler} size={34} />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[11px] font-medium text-mute">Nemesis (dismissed {p.name} most)</span>
+                  <span className="block truncate font-semibold text-fg">{rivals.nemesis.bowler}</span>
+                </span>
+                <span className="shrink-0 text-right tabular-nums">
+                  <span className="block text-sm font-bold text-out">{plural(rivals.nemesis.dismissals, "out")}</span>
+                  <span className="block text-[11px] text-mute">{rivals.nemesis.runs} ({rivals.nemesis.balls})</span>
+                </span>
+              </button>
+            )}
+            {rivals.bunny && (
+              <button onClick={() => openPlayer(rivals.bunny!.batter)} className="press flex min-h-14 w-full items-center gap-3 border-t border-line px-4 py-2.5 text-left">
+                <Badge name={rivals.bunny.batter} size={34} />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[11px] font-medium text-mute">Favorite wicket (dismissed most)</span>
+                  <span className="block truncate font-semibold text-fg">{rivals.bunny.batter}</span>
+                </span>
+                <span className="shrink-0 text-right tabular-nums">
+                  <span className="block text-sm font-bold text-sun">{plural(rivals.bunny.dismissals, "out")}</span>
+                  <span className="block text-[11px] text-mute">{rivals.bunny.runs} ({rivals.bunny.balls})</span>
+                </span>
+              </button>
+            )}
+            {rivals.favoriteBowler && (
+              <button onClick={() => openPlayer(rivals.favoriteBowler!.bowler)} className="press flex min-h-14 w-full items-center gap-3 border-t border-line px-4 py-2.5 text-left">
+                <Badge name={rivals.favoriteBowler.bowler} size={34} />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[11px] font-medium text-mute">Most runs scored off</span>
+                  <span className="block truncate font-semibold text-fg">{rivals.favoriteBowler.bowler}</span>
+                </span>
+                <span className="shrink-0 text-right tabular-nums">
+                  <span className="block text-sm font-bold text-fg">{rivals.favoriteBowler.runs} ({rivals.favoriteBowler.balls})</span>
+                  <span className="block text-[11px] text-mute">SR {rivals.favoriteBowler.strikeRate.toFixed(0)}</span>
+                </span>
+              </button>
+            )}
+          </Card>
+        )}
+        {(parts.highest || parts.favorite) && (
+          <Card>
+            <p className="mb-3 text-sm font-semibold text-teal">Partnerships</p>
+            <div className="grid grid-cols-2 gap-2">
+              {parts.highest && (
+                <button onClick={() => go("scorecard", parts.highest!.matchId)} className="press min-w-0 rounded-2xl bg-key p-3 text-left">
+                  <span className="block text-[11px] font-medium text-mute">Highest stand</span>
+                  <span className="block text-2xl font-extrabold text-fg tabular-nums">{parts.highest.runs}{parts.highest.unbroken ? "*" : ""}</span>
+                  <span className="block truncate text-xs text-mute">w/ {parts.highest.partner}</span>
+                  <span className="block truncate text-[11px] text-mute">{parts.highest.myRuns}+{parts.highest.partnerRuns}{parts.highest.extras > 0 ? `+${parts.highest.extras}` : ""} · {ord(parts.highest.wicket)} wkt</span>
+                </button>
+              )}
+              {parts.favorite && (
+                <button onClick={() => go("scorecard", parts.favorite!.bestMatchId)} className="press min-w-0 rounded-2xl bg-key p-3 text-left">
+                  <span className="block text-[11px] font-medium text-mute">Top partner</span>
+                  <span className="block text-2xl font-extrabold text-fg tabular-nums">{parts.favorite.runs}</span>
+                  <span className="block truncate text-xs text-mute">w/ {parts.favorite.partner}</span>
+                  <span className="block truncate text-[11px] text-mute">{plural(parts.favorite.stands, "stand")} · best {parts.favorite.best}{parts.favorite.bestUnbroken ? "*" : ""}</span>
+                </button>
+              )}
+            </div>
+            {(parts.topStands.length > 1 || parts.topPartners.length > 1) && (
+              <div className="mt-2 space-y-2">
+                <button onClick={() => setPartOpen(!partOpen)} aria-expanded={partOpen} className="press min-h-10 px-1 text-sm font-semibold text-sun">
+                  {partOpen ? "Hide top 5 partnerships" : "Top 5 partnerships"}
+                </button>
+                {partOpen && (<>
+                  {parts.topStands.length > 0 && parts.topPartners.length > 0 && (
+                    <Segmented value={partTab} set={setPartTab} items={[{ v: "stands", label: "Single stand" }, { v: "partners", label: "Career pairs" }]} />
+                  )}
+                  <div className="overflow-hidden rounded-2xl border border-line">
+                    {(partTab === "stands" || !parts.topPartners.length) ? parts.topStands.map((s, i) => (
+                      <button key={`${s.matchId}-${s.wicket}-${s.partner}-${i}`} onClick={() => go("scorecard", s.matchId)}
+                        className="press flex min-h-14 w-full items-center gap-3 border-t border-line px-3 py-2 text-left first:border-0">
+                        <span className={cx("w-5 text-sm font-bold tabular-nums", i ? "text-mute" : "text-sun")}>{i + 1}</span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-semibold text-fg">w/ {s.partner}</span>
+                          <span className="block truncate text-xs text-mute">{s.myRuns} + {s.partnerRuns}{s.extras > 0 ? ` + ${s.extras} ext` : ""} · {ord(s.wicket)} wkt · {dateText(s.date)}</span>
+                        </span>
+                        <span className="shrink-0 text-right tabular-nums">
+                          <span className="block text-base font-extrabold text-fg">{s.runs}{s.unbroken ? "*" : ""}</span>
+                          <span className="block text-[11px] text-mute">{s.balls}b</span>
+                        </span>
+                      </button>
+                    )) : parts.topPartners.map((pt, i) => (
+                      <button key={pt.partner} onClick={() => go("scorecard", pt.bestMatchId)}
+                        className="press flex min-h-14 w-full items-center gap-3 border-t border-line px-3 py-2 text-left first:border-0">
+                        <span className={cx("w-5 text-sm font-bold tabular-nums", i ? "text-mute" : "text-sun")}>{i + 1}</span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-semibold text-fg">{pt.partner}</span>
+                          <span className="block truncate text-xs text-mute">{plural(pt.stands, "stand")} · {plural(pt.balls, "ball")} · best {pt.best}{pt.bestUnbroken ? "*" : ""}</span>
+                        </span>
+                        <span className="shrink-0 text-lg font-extrabold text-fg tabular-nums">{pt.runs}</span>
+                      </button>
+                    ))}
+                  </div>
+                </>)}
+              </div>
+            )}
+          </Card>
+        )}
         {p.recent.length > 0 && (
           <Card className="!p-0 overflow-hidden">
             <p className="px-4 pt-3 text-sm font-semibold text-teal">Recent matches</p>

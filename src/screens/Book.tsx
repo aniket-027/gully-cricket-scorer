@@ -132,6 +132,8 @@ function Fame({ d }: { d: BookData }) {
   const [fastTab, setFastTab] = useState<"runs" | "wickets">("runs");
   const [partOpen, setPartOpen] = useState(false);
   const [partTab, setPartTab] = useState<"stands" | "pairs">("stands");
+  const [dayOpen, setDayOpen] = useState(false);
+  const [dayTab, setDayTab] = useState<"runs" | "wickets">("runs");
   if (!d.o.played) return <Empty title="The book is empty" body={emptyBook()} />;
   const heroes = d.heroes.filter((h) => h.key !== "best" && h.matchId);
   const groups = recordGroups(d.rec);
@@ -155,12 +157,66 @@ function Fame({ d }: { d: BookData }) {
         </div>
       </div>
     ))}
+    {(d.dayRec.topRuns.length > 0 || d.dayRec.topWickets.length > 0) && (
+      <div className="space-y-2">
+        <p className={cx("px-1", label)}>In a day</p>
+        <div className="grid grid-cols-2 gap-2">
+          {d.dayRec.topRuns[0] && (() => {
+            const x = d.dayRec.topRuns[0];
+            return (
+              <Tile title="Most runs in a day" big={String(x.runs)} detail={`${plural(x.balls, "ball")} · ${plural(x.matches, "match", "matches")}`}
+                who={`${x.name}, ${dateText(x.date)}`} matchId={x.bestMatchId} player={x.name} />
+            );
+          })()}
+          {d.dayRec.topWickets[0] && (() => {
+            const x = d.dayRec.topWickets[0];
+            return (
+              <Tile title="Most wickets in a day" big={String(x.wickets)} detail={`${plural(x.conceded, "run")} · ${plural(x.matches, "match", "matches")}`}
+                who={`${x.name}, ${dateText(x.date)}`} matchId={x.bestMatchId} player={x.name} />
+            );
+          })()}
+        </div>
+        {(d.dayRec.topRuns.length > 1 || d.dayRec.topWickets.length > 1) && (<>
+          <More open={dayOpen} set={setDayOpen} more="Top 5 days" less="Hide top 5 days" />
+          {dayOpen && (
+            <div className="space-y-2">
+              {d.dayRec.topRuns.length > 0 && d.dayRec.topWickets.length > 0 && (
+                <Segmented value={dayTab} set={setDayTab} items={[{ v: "runs", label: "Runs" }, { v: "wickets", label: "Wickets" }]} />
+              )}
+              <Card className="!p-0 overflow-hidden">
+                {(dayTab === "runs" || !d.dayRec.topWickets.length) ? d.dayRec.topRuns.map((x, i) => (
+                  <button key={`${x.day}-${x.name}`} onClick={() => go("scorecard", x.bestMatchId)}
+                    className="press flex min-h-14 w-full items-center gap-3 border-t border-line px-4 py-2.5 text-left first:border-0">
+                    <span className={cx("w-5 text-sm font-bold tabular-nums", i ? "text-mute" : "text-sun")}>{i + 1}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-semibold text-fg">{x.name}</span>
+                      <span className="block text-xs text-mute">{plural(x.balls, "ball")} · {plural(x.matches, "match", "matches")} · {dateText(x.date)}</span>
+                    </span>
+                    <span className="shrink-0 text-xl font-extrabold text-fg tabular-nums">{x.runs}</span>
+                  </button>
+                )) : d.dayRec.topWickets.map((x, i) => (
+                  <button key={`${x.day}-${x.name}`} onClick={() => go("scorecard", x.bestMatchId)}
+                    className="press flex min-h-14 w-full items-center gap-3 border-t border-line px-4 py-2.5 text-left first:border-0">
+                    <span className={cx("w-5 text-sm font-bold tabular-nums", i ? "text-mute" : "text-sun")}>{i + 1}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-semibold text-fg">{x.name}</span>
+                      <span className="block text-xs text-mute">{plural(x.conceded, "run")} · {plural(x.matches, "match", "matches")} · {dateText(x.date)}</span>
+                    </span>
+                    <span className="shrink-0 text-xl font-extrabold text-fg tabular-nums">{x.wickets}</span>
+                  </button>
+                ))}
+              </Card>
+            </div>
+          )}
+        </>)}
+      </div>
+    )}
     {d.seriesRec.length > 0 && (
       <div>
         <p className={cx("mb-2 px-1", label)}>Series</p>
         <div className="grid grid-cols-2 gap-2">
-          {d.seriesRec.map((r) => (
-            <div key={r.title} className="flex min-w-0 flex-col rounded-2xl border border-line bg-panel">
+          {d.seriesRec.map((r, i) => (
+            <div key={r.title} className={cx("flex min-w-0 flex-col rounded-2xl border border-line bg-panel", d.seriesRec.length % 2 === 1 && i === d.seriesRec.length - 1 && "col-span-2")}>
               <button onClick={() => { useStore.setState({ seriesId: r.seriesId }); go("series"); }} className="press min-w-0 px-3 pt-3 text-left">
                 <span className={cx("block", label)}>{r.title}</span>
                 <span className="block truncate text-2xl font-extrabold text-fg tabular-nums">{r.big}</span>
