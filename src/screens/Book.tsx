@@ -837,4 +837,3 @@ export default function Book() {
     </div>
   );
 }
-Updating frontend player component architecture
