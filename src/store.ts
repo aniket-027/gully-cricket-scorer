@@ -19,6 +19,7 @@ import { matchEvents } from "./matchEvents";
 
 /** What the last match was set up with, so the next one starts filled in. */
 export interface LastSetup { a: string; b: string; na: string[]; nb: string[]; size: number; sa?: number; sb?: number; rules: Rules; common: string }
+export interface PlayerBackEntry { screen: Screen; viewId: string | null; player: string | null; cupId: string | null; seriesId: string | null; scrollY: number }
 
 export type Screen = "home" | "setup" | "live" | "scorecard" | "result" | "stats" | "history" | "cups" | "newcup" | "cup" | "teams" | "player" | "watch" | "join" | "series" | "newseries" | "book" | "kitty";
 
@@ -41,6 +42,7 @@ interface Store extends KittyActions, ExtraActions {
   cups: Tournament[];
   cupId: string | null;
   player: string | null;
+  playerStack: PlayerBackEntry[];
   fixture: { cupId: string; fixtureId: string } | null;
   saveTeam: (name: string, players: Player[]) => SavedTeam;
   putTeam: (t: SavedTeam) => void;
@@ -48,6 +50,7 @@ interface Store extends KittyActions, ExtraActions {
   putCup: (t: Tournament) => void;
   removeCup: (id: string) => void;
   openPlayer: (name: string) => void;
+  backFromPlayer: () => void;
   playFixture: (cupId: string, fixtureId: string) => void;
   watchCode: string | null;
   watchKey: string | null;
@@ -91,7 +94,7 @@ export const useStore = create<Store>()(
         viewId: null,
         redo: [],
         go: (screen, viewId) => {
-          set({ screen, viewId: viewId === undefined ? get().viewId : viewId });
+          set({ screen, viewId: viewId === undefined ? get().viewId : viewId, playerStack: [] });
           window.scrollTo(0, 0);
         },
         add: (m) => {
@@ -110,6 +113,7 @@ export const useStore = create<Store>()(
         cups: [],
         cupId: null,
         player: null,
+        playerStack: [],
         fixture: null,
         saveTeam: (name, players) => {
           const key = name.trim().toLowerCase(), have = get().teams.find((t) => t.name.toLowerCase() === key);
@@ -128,7 +132,39 @@ export const useStore = create<Store>()(
         removeTeam: (id) => set({ teams: get().teams.filter((t) => t.id !== id) }),
         putCup: (t) => set({ cups: get().cups.some((x) => x.id === t.id) ? get().cups.map((x) => (x.id === t.id ? t : x)) : [t, ...get().cups] }),
         removeCup: (id) => set({ cups: get().cups.filter((c) => c.id !== id) }),
-        openPlayer: (name) => { set({ player: name, screen: "player" }); window.scrollTo(0, 0); },
+        openPlayer: (name) => {
+          const s = get();
+          if (s.screen === "player" && s.player?.trim().toLowerCase() === name.trim().toLowerCase()) return;
+          const entry: PlayerBackEntry = {
+            screen: s.screen,
+            viewId: s.viewId,
+            player: s.player,
+            cupId: s.cupId,
+            seriesId: s.seriesId,
+            scrollY: typeof window !== "undefined" ? window.scrollY : 0,
+          };
+          set({ player: name, screen: "player", playerStack: [...s.playerStack.slice(-19), entry] });
+          window.scrollTo(0, 0);
+        },
+        backFromPlayer: () => {
+          const stack = get().playerStack;
+          if (!stack.length) {
+            set({ screen: "stats", playerStack: [] });
+            window.scrollTo(0, 0);
+            return;
+          }
+          const prev = stack[stack.length - 1];
+          set({
+            screen: prev.screen,
+            viewId: prev.viewId,
+            player: prev.player,
+            cupId: prev.cupId,
+            seriesId: prev.seriesId,
+            playerStack: stack.slice(0, -1),
+          });
+          const y = prev.scrollY;
+          requestAnimationFrame(() => window.scrollTo(0, y));
+        },
         watchCode: null,
         watchKey: null,
         lastSetup: null,
@@ -146,7 +182,7 @@ export const useStore = create<Store>()(
         seriesPlay: null,
         putSeries: (x) => set({ series: get().series.some((y) => y.id === x.id) ? get().series.map((y) => (y.id === x.id ? x : y)) : [x, ...get().series] }),
         removeSeries: (id) => set({ series: get().series.filter((x) => x.id !== id) }),
-        playSeries: (id) => { set({ seriesPlay: id, fixture: null, screen: "setup" }); window.scrollTo(0, 0); },
+        playSeries: (id) => { set({ seriesPlay: id, fixture: null, screen: "setup", playerStack: [] }); window.scrollTo(0, 0); },
         infos: {},
         setInfo: (name, info) => set({ infos: { ...get().infos, [name.trim().toLowerCase()]: info } }),
         fmt: "limited",
@@ -157,7 +193,7 @@ export const useStore = create<Store>()(
         nextGame: null,
         lastMerge: null,
         ...extraActions(get, (p) => set(p)),
-        playFixture: (cupId, fixtureId) => { set({ fixture: { cupId, fixtureId }, seriesPlay: null, screen: "setup" }); window.scrollTo(0, 0); },
+        playFixture: (cupId, fixtureId) => { set({ fixture: { cupId, fixtureId }, seriesPlay: null, screen: "setup", playerStack: [] }); window.scrollTo(0, 0); },
         ball: (id, input) => { putTracked(E.addBall(find(id), input)); set({ redo: [] }); },
         undo: (id) => {
           track(EV.undo);
