@@ -168,7 +168,6 @@ export type RuleField =
 /** The rules this match can change now, as plain settings. */
 export function ruleFields(m: Match): RuleField[] {
   const solo = E.isSolo(m), test = E.isTest(m), r = m.rules, overs = r.overs || 20;
-  if (E.isFrench(m)) return [{ kind: "toggle", key: "oneTipCatch", label: "One tip, one hand catch is out" }, { kind: "toggle", key: "rotateUmpire", label: "Fielders take turns to umpire" }];
   const out: RuleField[] = [];
   if (!solo && !test) out.push({ kind: "number", key: "overs", label: "Overs a side", min: Math.max(1, E.minOvers(m)), max: 50, step: 1 });
   if (!solo) out.push({ kind: "number", key: "maxOversPerBowler", label: "Most overs a bowler", min: 0, max: test ? 50 : overs, step: 1, off: "No limit" });
@@ -178,27 +177,8 @@ export function ruleFields(m: Match): RuleField[] {
     { kind: "toggle", key: "freeHit", label: "Free hit after a no-ball" },
   );
   if (!solo) out.push({ kind: "toggle", key: "lastManStands", label: "Last man stands" });
-  out.push(
-    { kind: "toggle", key: "oneTipCatch", label: "One tip, one hand catch is out" },
-    { kind: "choice", key: "wall", label: "The wall", options: [{ v: "none", label: "Nothing" }, { v: "four", label: "Four" }, { v: "six", label: "Six" }, { v: "out", label: "Out" }] },
-    { kind: "choice", key: "mustRun", label: "Must run", options: [{ v: "off", label: "Off" }, { v: "touch", label: "Tip and run" }, { v: "every-hit", label: "Every ball" }] },
-    { kind: "toggle", key: "sixOut", label: "Hit out of the ground is out" },
-    { kind: "toggle", key: "noLbw", label: "No lbw" },
-    { kind: "number", key: "retireAt", label: "Retire at", min: 0, max: 100, step: 5, off: "Never" },
-    { kind: "toggle", key: "rotateUmpire", label: "Fielders take turns to umpire" },
-  );
+  out.push({ kind: "toggle", key: "oneTipCatch", label: "One tip, one hand catch is out" });
   if (!solo) out.push({ kind: "toggle", key: "commonCantBowl", label: "Common player can't bowl" });
-  out.push(
-    { kind: "toggle", key: "noRunning", label: "No running" },
-    { kind: "toggle", key: "onlyBoundaries", label: "Only 4s, 6s and walls count" },
-    { kind: "toggle", key: "dotOut", label: "A dot ball is out" },
-    { kind: "number", key: "dotBallsOut", label: "Dot balls in a row is out", min: 0, max: 6, step: 1, off: "Off" },
-    { kind: "number", key: "missesOut", label: "Misses and you're out", min: 0, max: 6, step: 1, off: "Off" },
-    { kind: "number", key: "wicketPenalty", label: "Runs off for a dismissal", min: 0, max: 20, step: 1, off: "None" },
-  );
-  if (!solo) out.push({ kind: "toggle", key: "lastManRunsTwo", label: "Last batter alone runs two for one" });
-  out.push({ kind: "number", key: "powerBall", label: "Power ball, every over", min: 0, max: E.ballsPerOver(r), step: 1, off: "Off" });
-  if (!solo && !test) out.push({ kind: "number", key: "jokerOver", label: "Joker over", min: 0, max: overs, step: 1, off: "Off" });
   return out;
 }
 
