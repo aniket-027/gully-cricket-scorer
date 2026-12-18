@@ -251,7 +251,7 @@ export interface Summary { fmt: Fmt; played: number; since: number | null; runs:
 export function shareSummary(s: Summary): string {
   const r = s.records;
   return [
-    `Our Gully Book (${s.fmt === "test" ? "Test" : "limited overs"})`,
+    "Our Gully Book",
     `${plural(s.played, "match", "matches")}${s.since ? ` since ${dateText(s.since)}` : ""}`,
     `${plural(s.runs, "run")}, ${plural(s.sixes, "six", "sixes")}, ${plural(s.wickets, "wicket")}, ${plural(s.ducks, "duck")}`,
     s.best ? `Best player: ${s.best.name}, rating ${s.best.rating}` : "",
@@ -262,7 +262,7 @@ export function shareSummary(s: Summary): string {
 }
 
 /** Everything the book shows for one format. Memoise it on matches, teams and format. */
-export function bookData(matches: Match[], teams: { name: string }[], fmt: Fmt, series: Series[] = []) {
+export function bookData(matches: Match[], teams: { name: string }[], fmt: Fmt = "limited", series: Series[] = []) {
   const speed = careerSpeed(matches, fmt), wicketSpeed = careerWicketSpeed(matches, fmt);
   const o = overview(matches, fmt), best = bestPlayer(matches, fmt), rec = records(matches, fmt), ms = milestones(matches, fmt);
   return {
@@ -275,6 +275,5 @@ export function bookData(matches: Match[], teams: { name: string }[], fmt: Fmt, 
 }
 export type BookData = ReturnType<typeof bookData>;
 
-export const emptyBook = (fmt: Fmt) => (fmt === "test"
-  ? "No Test matches yet. Pick Test match when you set one up and the book starts filling."
-  : "No matches yet. Finish one and the runs, records and bragging rights land here.");
+export const emptyBook = (_fmt?: Fmt) =>
+  "No matches yet. Finish one and the runs, records and bragging rights land here.";
