@@ -2,8 +2,7 @@ import { useState } from "react";
 import { useStore } from "../store";
 import { economy, fmtOf, leaders, strikeRate } from "../stats";
 import { overview } from "../records";
-import { AdBox } from "../ad";
-import { Badge, BottomNav, Card, ConfirmSheet, FmtSwitch, Header, Segmented } from "../ui";
+import { Badge, BottomNav, Card, ConfirmSheet, Header, Segmented } from "../ui";
 import type { Match } from "../engine/types";
 import { MatchCard } from "./Home";
 import { csvName, statsCsv } from "../csv";
@@ -31,21 +30,20 @@ export function History() {
       </main>
       {ask && <ConfirmSheet title="Delete this match?" body={`${ask.teams[0].name} vs ${ask.teams[1].name}. Its runs and wickets come off everyone's stats.`}
         yes="Delete" danger onYes={() => remove(ask.id)} onClose={() => setAsk(null)} />}
-      <AdBox />
     </div>
   );
 }
 
 type Board = "runs" | "wickets" | "sr" | "sixes" | "field";
 
-/** Totals for the chosen format, above the leaderboard. */
-function Summary({ matches, fmt, players }: { matches: Match[]; fmt: "limited" | "test"; players: number }) {
-  const o = overview(matches, fmt);
+/** Overall totals across finished matches, above the leaderboard. */
+function Summary({ matches, players }: { matches: Match[]; players: number }) {
+  const o = overview(matches, "limited");
   if (!o.played) return null;
   const tiles: [string, number][] = [["Runs", o.runs], ["Wickets", o.wickets], ["Sixes", o.sixes], ["Fours", o.fours], ["Players", players]];
   return (
     <div className="stadium rounded-3xl p-5">
-      <p className="text-xs font-medium text-mute">Overall · {fmt === "test" ? "Test" : "limited overs"}</p>
+      <p className="text-xs font-medium text-mute">Overall</p>
       <p className="mt-1 text-5xl font-extrabold leading-none text-fg tabular-nums">{o.played} <span className="text-sm font-medium text-teal">{o.played === 1 ? "match" : "matches"}</span></p>
       <div className="mt-4 grid grid-cols-5 gap-1 border-t border-white/10 pt-3 text-center">
         {tiles.map(([k, v]) => <div key={k}><p className="text-base font-extrabold text-fg tabular-nums">{v}</p><p className="text-[11px] text-mute">{k}</p></div>)}
@@ -56,7 +54,8 @@ function Summary({ matches, fmt, players }: { matches: Match[]; fmt: "limited" |
 }
 
 export function Stats() {
-  const { matches, openPlayer, fmt } = useStore();
+  const { matches, openPlayer } = useStore();
+  const fmt = "limited" as const;
   const [b, setB] = useState<Board>("runs");
   const all = leaders(matches, fmt);
   const dismissals = (r: (typeof all)[number]) => r.catches + r.runOuts + r.stumpings;
@@ -72,8 +71,7 @@ export function Stats() {
     <div className="min-h-screen pb-28">
       <Header title="Stats" />
       <main className="mx-auto max-w-[480px] space-y-3 px-4 pt-4">
-        <FmtSwitch value={fmt} set={(v) => useStore.setState({ fmt: v })} />
-        <Summary matches={matches} fmt={fmt} players={all.length} />
+        <Summary matches={matches} players={all.length} />
         <Segmented value={b} set={setB} items={[{ v: "runs", label: "Runs" }, { v: "wickets", label: "Wkts" }, { v: "sr", label: "SR" }, { v: "sixes", label: "6s" }, { v: "field", label: "Field" }]} />
         {b === "sr" && <p className="text-center text-xs text-mute">Players with at least 10 balls faced</p>}
         <Card className="!p-0 overflow-hidden">
@@ -87,12 +85,11 @@ export function Stats() {
           ))}
           {!rows.length && <p className="p-6 text-center text-sm text-mute">{matches.some((m) => fmtOf(m) === fmt)
             ? b === "field" ? "Name the fielder on a wicket to count it." : "Nothing here yet."
-            : fmt === "test" ? "No Test matches yet. Pick Test match when you set one up." : "Name your players when setting up a match and they show up here."}</p>}
+            : "Name your players when setting up a match and they show up here."}</p>}
         </Card>
         {all.length > 0 && <button onClick={() => downloadCsv(statsCsv(matches, fmt), csvName(fmt))}
           className="press mx-auto block min-h-10 px-3 text-sm font-semibold text-mute">Export CSV</button>}
       </main>
-      <AdBox />
       <BottomNav />
     </div>
   );

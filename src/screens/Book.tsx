@@ -1,11 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useStore } from "../store";
-import { fetchTop, fetchWorld, myBoard, renameBoard, showOnBoard, useAccount, type BoardMetric, type BoardRow, type MyBoard } from "../account";
-import type { GullyWorld } from "../globalStats";
 import { track } from "../track";
 import { EV } from "../events";
 import { headToHead, rivalry, type Duel, type Rec } from "../records";
-import { playerPool, type Fmt } from "../stats";
+import { playerPool } from "../stats";
 import { Badge, Card, cx, Segmented, Sheet } from "../ui";
 import {
   bookData, dateText, emptyBook, plural, recordDetail, recordGroups, SECTIONS, SHAME, SHAME_FIRST, shameLead, TOP_METRICS,
@@ -13,7 +11,6 @@ import {
 } from "./book/book";
 
 const label = "text-xs font-medium text-mute";
-const n = (v: number) => v.toLocaleString("en-IN");
 const ord = (v: number) => {
   const r = v % 100;
   if (r >= 11 && r <= 13) return `${v}th`;
@@ -44,78 +41,6 @@ function Block({ id, title, refs, children }: { id: Section; title: string; refs
       <h2 className="px-1 text-xl font-bold text-fg">{title}</h2>
       {children}
     </section>
-  );
-}
-
-/** All-time totals across every scorer who backs up. Anonymous numbers only. */
-function WorldCard() {
-  const [w, setW] = useState<GullyWorld | null>(null);
-  useEffect(() => { void fetchWorld().then(setW); }, []);
-  if (!w) return null;
-  const tiles: [string, number][] = [["Matches", w.matches], ["Runs", w.runs], ["Sixes", w.sixes], ["Wickets", w.wickets]];
-  return (
-    <Card>
-      <p className={label}>Gully world, all time</p>
-      <p className="mt-1 text-5xl font-extrabold leading-none text-fg tabular-nums">{n(w.people)}</p>
-      <p className="mt-1 text-sm text-mute">scorers, {n(w.active7)} active this week</p>
-      <div className="mt-4 grid grid-cols-4 gap-2 border-t border-line pt-3 text-center">
-        {tiles.map(([k, v]) => <div key={k}><p className="text-lg font-extrabold text-fg tabular-nums">{n(v)}</p><p className="text-[11px] text-mute">{k}</p></div>)}
-      </div>
-      {w.best > 0 && <p className="mt-3 text-sm text-fg">Highest individual score: <span className="font-bold text-sun">{n(w.best)}</span></p>}
-      <p className="mt-2 text-[11px] text-mute">Runs, sixes and wickets cover the {n(w.reporting)} scorers who have scored matches.</p>
-    </Card>
-  );
-}
-
-const METRICS: [BoardMetric, string][] = [["matches", "Matches"], ["runs", "Runs"], ["sixes", "Sixes"], ["wickets", "Wickets"]];
-
-/** Opt-in world leaderboard of scorers, by nickname. */
-function WorldBoard() {
-  const phone = useAccount((a) => a.phone ?? a.google?.name ?? null);
-  const [m, setM] = useState<BoardMetric>("matches");
-  const [rows, setRows] = useState<BoardRow[] | null>(null);
-  const [me, setMe] = useState<MyBoard | null>(null);
-  const [open, setOpen] = useState(false);
-  const [nick, setNick] = useState("");
-  const [err, setErr] = useState<string | null>(null);
-  const load = () => { void fetchTop(m).then(setRows); void myBoard().then(setMe); };
-  useEffect(load, [m, phone]);
-  if (rows === null) return null;
-  const rename = async () => { const e = await renameBoard(nick); setErr(e); if (!e) { setOpen(false); load(); } };
-  const toggle = async () => { await showOnBoard(!me?.on); load(); };
-  return (
-    <Card>
-      <p className={label}>World leaderboard</p>
-      <div className="mt-2 flex gap-1 rounded-full border border-line p-1">
-        {METRICS.map(([k, l]) => <button key={k} onClick={() => setM(k)} className={cx("press min-h-9 flex-1 rounded-full text-xs font-semibold", m === k ? "bg-sun text-ink" : "text-mute")}>{l}</button>)}
-      </div>
-      <div className="mt-2">
-        {rows.length === 0 && <p className="py-3 text-center text-sm text-mute">The board fills as scorers back up their matches.</p>}
-        {rows.map((r, i) => (
-          <div key={r.nickname + i} className="flex items-center gap-3 border-t border-line py-2 first:border-0">
-            <span className={i === 0 ? "w-6 text-lg font-extrabold text-sun" : "w-6 font-bold text-mute"}>{i + 1}</span>
-            <span className={cx("flex-1 truncate font-semibold", r.me ? "text-sun" : "text-fg")}>{r.nickname}</span>
-            <span className="text-xl font-extrabold text-fg tabular-nums">{n(r[m])}</span>
-          </div>
-        ))}
-      </div>
-      {!phone ? <p className="mt-2 text-xs text-mute">Sign in from Home and your totals join the board under a made-up handle.</p>
-        : me ? (
-          <p className="mt-2 text-xs text-mute">
-            {me.on ? "You appear as" : "Hidden. Your handle is"} <span className="font-semibold text-fg">{me.nickname}</span>.{" "}
-            <button onClick={() => { setNick(me.nickname); setOpen(true); }} className="font-semibold text-sun underline">Rename</button>{" · "}
-            <button onClick={() => void toggle()} className="font-semibold underline">{me.on ? "Hide me" : "Show me"}</button>
-          </p>
-        ) : <p className="mt-2 text-xs text-mute">You'll appear after your next backup.</p>}
-      {open && (
-        <Sheet title="Rename on the leaderboard" onClose={() => setOpen(false)}>
-          <p className="text-sm text-mute">Others see this name with your matches, runs, sixes and wickets. Never your number or player names.</p>
-          <input aria-label="Leaderboard name" value={nick} onChange={(e) => setNick(e.target.value)} maxLength={20} className="mt-3 min-h-12 w-full rounded-2xl border border-line bg-panel px-4 text-fg" />
-          {err && <p className="mt-2 text-sm text-out">{err}</p>}
-          <button onClick={() => void rename()} className="press mt-4 min-h-14 w-full rounded-2xl bg-sun font-bold text-ink">Save</button>
-        </Sheet>
-      )}
-    </Card>
   );
 }
 
@@ -201,13 +126,13 @@ function Leaderboard({ d }: { d: BookData }) {
   );
 }
 
-function Fame({ d, fmt }: { d: BookData; fmt: Fmt }) {
+function Fame({ d }: { d: BookData }) {
   const { go, openPlayer } = useStore();
   const [fast, setFast] = useState(false);
   const [fastTab, setFastTab] = useState<"runs" | "wickets">("runs");
   const [partOpen, setPartOpen] = useState(false);
   const [partTab, setPartTab] = useState<"stands" | "pairs">("stands");
-  if (!d.o.played) return <Empty title="The book is empty" body={emptyBook(fmt)} />;
+  if (!d.o.played) return <Empty title="The book is empty" body={emptyBook()} />;
   const heroes = d.heroes.filter((h) => h.key !== "best" && h.matchId);
   const groups = recordGroups(d.rec);
   const speed = d.speed.filter((b) => b.rows.length);
@@ -501,7 +426,7 @@ function DuelCard({ x }: { x: Duel }) {
   );
 }
 
-function Rivals({ d, fmt }: { d: BookData; fmt: Fmt }) {
+function Rivals({ d }: { d: BookData }) {
   const { matches, teams, go } = useStore();
   const players = useMemo(() => playerPool(matches, teams), [matches, teams]);
   const teamNames = teams.map((t) => t.name);
@@ -509,8 +434,8 @@ function Rivals({ d, fmt }: { d: BookData; fmt: Fmt }) {
   const [muOpen, setMuOpen] = useState(false);
   const [muTab, setMuTab] = useState<"career" | "inn" | "outs">("career");
   const duel = duelPick ?? d.duel, rival = teamPick ?? d.rival;
-  const h = useMemo(() => (duel ? headToHead(matches, duel[0], duel[1], fmt) : null), [matches, duel, fmt]);
-  const r = useMemo(() => (rival ? rivalry(matches, rival[0], rival[1], fmt) : null), [matches, rival, fmt]);
+  const h = useMemo(() => (duel ? headToHead(matches, duel[0], duel[1], "limited") : null), [matches, duel]);
+  const r = useMemo(() => (rival ? rivalry(matches, rival[0], rival[1], "limited") : null), [matches, rival]);
   const canDuel = players.length >= 2, canRival = teamNames.length >= 2;
   if (!canDuel && !canRival) {
     return <Empty title="Nothing to compare yet" body="Name your players when you set up a match, or save two teams, and head to head and rivalries land here."
@@ -634,7 +559,7 @@ function Rivals({ d, fmt }: { d: BookData; fmt: Fmt }) {
           <p className={cx("mt-3", label)}>Biggest win for {r.b}</p>
           <p className="text-sm text-fg">{biggest(r.biggestB.byRuns, r.biggestB.byWickets)}</p>
         </Card>
-      </>) : <p className="text-center text-sm text-mute">{r.a} and {r.b} have not finished a {fmt === "test" ? "Test" : "limited-overs"} match against each other yet. Time to settle it.</p>)}
+      </>) : <p className="text-center text-sm text-mute">{r.a} and {r.b} have not finished a match against each other yet. Time to settle it.</p>)}
     </>)}
   </>);
 }
@@ -677,10 +602,9 @@ function Milestones({ d }: { d: BookData }) {
 }
 
 export default function Book() {
-  const { matches, teams, series, fmt, go } = useStore();
-  const d = useMemo(() => bookData(matches, teams, fmt, series), [matches, teams, fmt, series]);
+  const { matches, teams, series, go } = useStore();
+  const d = useMemo(() => bookData(matches, teams, "limited", series), [matches, teams, series]);
   const [active, setActive] = useState<Section>("fame");
-  const [world, setWorld] = useState(false);
   const refs = useRef<Partial<Record<Section, HTMLElement>>>({});
   const chips = useRef<HTMLDivElement>(null);
 
@@ -714,10 +638,7 @@ export default function Book() {
         <div className="mx-auto max-w-[480px]">
           <div className="flex items-center gap-2">
             <button onClick={() => go("home")} aria-label="Back" className="press grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-key text-xl font-bold text-fg">←</button>
-            <h1 className="shrink-0 text-base font-bold text-fg">Gully Book</h1>
-            <div className="min-w-0 flex-1">
-              <Segmented value={fmt} set={(v) => useStore.setState({ fmt: v })} items={[{ v: "limited", label: "Limited" }, { v: "test", label: "Test" }]} />
-            </div>
+            <h1 className="min-w-0 flex-1 text-lg font-bold text-fg">Gully Book</h1>
             <button onClick={share} disabled={!d.o.played} aria-label="Share the book on WhatsApp"
               className="press min-h-11 shrink-0 rounded-2xl bg-key px-3 text-sm font-semibold text-fg disabled:opacity-40">Share</button>
           </div>
@@ -731,18 +652,11 @@ export default function Book() {
       </div>
       <main className="mx-auto max-w-[480px] space-y-3 px-4 pt-3">
         {d.o.played > 0 && <Summary d={d} />}
-        <Block id="fame" title="Hall of fame" refs={refs}><Fame d={d} fmt={fmt} /></Block>
+        <Block id="fame" title="Hall of fame" refs={refs}><Fame d={d} /></Block>
         <Block id="shame" title="Hall of shame" refs={refs}><Shame d={d} /></Block>
         <Block id="streaks" title="Streaks" refs={refs}><Streaks d={d} /></Block>
-        <Block id="rivals" title="Rivals" refs={refs}><Rivals d={d} fmt={fmt} /></Block>
+        <Block id="rivals" title="Rivals" refs={refs}><Rivals d={d} /></Block>
         <Block id="milestones" title="Milestones" refs={refs}><Milestones d={d} /></Block>
-        <div className="pt-8">
-          <button onClick={() => setWorld(!world)} aria-expanded={world} className="press flex min-h-12 w-full items-center justify-between rounded-2xl border border-line bg-panel px-4 text-left">
-            <span className="font-semibold text-fg">Gully world</span>
-            <span className="text-sm text-mute">{world ? "Hide" : "Show"}</span>
-          </button>
-          {world && <div className="mt-3 space-y-3"><WorldCard /><WorldBoard /></div>}
-        </div>
       </main>
     </div>
   );

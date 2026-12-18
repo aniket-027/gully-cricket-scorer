@@ -11,13 +11,13 @@ import { knownNames } from "../kittyView";
 import { mergeReach } from "../merge";
 import { cleanUpi, validUpi } from "../upi";
 import {
-  filterMatches, fmtFor, kindsPlayed, matchesLine, PROFILE_KINDS, skillCard, skillCardText, startKind, TIER_COLOR, yearsPlayed, type Kind, type SkillCard,
+  filterMatches, skillCard, skillCardText, TIER_COLOR, yearsPlayed, type SkillCard,
 } from "../playerCard";
 import { AddFromGroup, GroupsSheet } from "../groupsUi";
 import { pickPhoto } from "../photoUi";
 import { validPhoto } from "../photo";
 import { recapText } from "../season";
-import { Badge, BottomNav, Card, ConfirmSheet, cx, Header, PrimaryButton, Segmented, Sheet } from "../ui";
+import { Badge, BottomNav, Card, ConfirmSheet, cx, Header, PrimaryButton, Sheet } from "../ui";
 
 function TeamEditor({ team, onClose }: { team: SavedTeam; onClose: () => void }) {
   const { putTeam, removeTeam, openPlayer } = useStore();
@@ -86,7 +86,7 @@ function MergeSheet({ onClose }: { onClose: () => void }) {
     </Sheet>
     {ask && from && into && reach && (
       <ConfirmSheet title={`Merge ${from} into ${into}?`} yes="Merge"
-        body={`${from} becomes ${into} in ${plural(reach.matches, "match", "matches")}, ${plural(reach.teams, "team", "teams")} and ${plural(reach.kitty, "kitty entry", "kitty entries")}. Their player details are combined. You can undo this merge.`}
+        body={`${from} becomes ${into} in ${plural(reach.matches, "match", "matches")} and ${plural(reach.teams, "team", "teams")}${reach.kitty > 0 ? `, plus ${plural(reach.kitty, "kitty entry", "kitty entries")}` : ""}. Their player details are combined. You can undo this merge.`}
         onYes={() => { track(EV.merge_players); mergePlayers(from, into); onClose(); }} onClose={() => setAsk(false)} />
     )}
   </>);
@@ -210,18 +210,16 @@ function SkillCardView({ c }: { c: SkillCard }) {
 }
 
 export function PlayerProfile() {
-  const { matches, player, go, fmt, infos } = useStore();
+  const { matches, player, go, infos } = useStore();
   const [editing, setEditing] = useState(false);
-  const [kind, setKind] = useState<Kind>(() => startKind(kindsPlayed(matches, player ?? ""), fmt));
   const [year, setYear] = useState<number | null>(null);
   if (!player) return null;
-  const years = yearsPlayed(matches, player, kind);
-  const pool = filterMatches(matches, kind, year);
-  const p = profile(pool, player, fmtFor(kind));
+  const years = yearsPlayed(matches, player, "limited");
+  const pool = filterMatches(matches, "limited", year);
+  const p = profile(pool, player, "limited");
   const info = infos[player.trim().toLowerCase()] ?? {};
   const line = infoLine(info);
-  const card = skillCard(pool, player, kind, info);
-  const pick = (k: Kind) => { setKind(k); setYear(null); if (k !== "solo") useStore.setState({ fmt: k }); };
+  const card = skillCard(pool, player, "limited", info);
   const share = () => { track(EV.share, { what: "skill_card" }); window.open("https://wa.me/?text=" + encodeURIComponent(skillCardText(card)), "_blank"); };
   const recapYear = year ?? new Date().getFullYear();
   const recap = recapText(matches, player, recapYear, `${location.origin}${import.meta.env.BASE_URL}`);
@@ -241,7 +239,6 @@ export function PlayerProfile() {
         </div>
       </Header>
       <main className="mx-auto max-w-[480px] space-y-3 px-4 pt-4">
-        <Segmented value={kind} set={pick} items={PROFILE_KINDS} />
         {years.length > 1 && (
           <div className="flex flex-wrap justify-center gap-2">
             {[null, ...years].map((y) => (
@@ -249,7 +246,7 @@ export function PlayerProfile() {
             ))}
           </div>
         )}
-        <p className="text-center text-sm text-mute">{matchesLine(p.matches, kind, year)}</p>
+        <p className="text-center text-sm text-mute">{p.matches ? `${p.matches} match${p.matches === 1 ? "" : "es"}${year ? ` in ${year}` : ""}` : `No matches${year ? ` in ${year}` : ""} yet`}</p>
         {card.matches > 0 && <>
           <SkillCardView c={card} />
           <div className="flex gap-2">
