@@ -4,7 +4,7 @@ import { track } from "../track";
 import { EV } from "../events";
 import { headToHead, rivalry, type Duel, type Rec } from "../records";
 import { playerPool } from "../stats";
-import { Badge, Card, cx, Segmented, Sheet } from "../ui";
+import { Badge, BottomNav, Card, cx, Segmented, Sheet } from "../ui";
 import {
   bookData, dateText, emptyBook, plural, recordDetail, recordGroups, SECTIONS, SHAME, SHAME_FIRST, shameLead, TOP_METRICS,
   type BookData, type Section, type ShameGroup, type TopMetric,
@@ -689,7 +689,7 @@ export default function Book() {
   const share = () => { track(EV.share, { what: "book" }); window.open("https://wa.me/?text=" + encodeURIComponent(d.summary), "_blank"); };
 
   return (
-    <div className="min-h-screen pb-10">
+    <div className="min-h-screen pb-28">
       <div className="sticky top-0 z-30 border-b border-line bg-cream/95 px-4 pt-[max(8px,env(safe-area-inset-top))] pb-2 backdrop-blur">
         <div className="mx-auto max-w-[480px]">
           <div className="flex items-center gap-2">
@@ -714,6 +714,7 @@ export default function Book() {
         <Block id="rivals" title="Rivals" refs={refs}><Rivals d={d} /></Block>
         <Block id="milestones" title="Milestones" refs={refs}><Milestones d={d} /></Block>
       </main>
+      <BottomNav />
     </div>
   );
 }

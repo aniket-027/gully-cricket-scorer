@@ -218,7 +218,7 @@ const ord = (v: number) => {
 };
 
 export function PlayerProfile() {
-  const { matches, series, player, go, openPlayer, infos } = useStore();
+  const { matches, series, player, go, openPlayer, backFromPlayer, infos } = useStore();
   const [editing, setEditing] = useState(false);
   const [year, setYear] = useState<number | null>(null);
   const [partOpen, setPartOpen] = useState(false);
@@ -246,7 +246,7 @@ export function PlayerProfile() {
   );
   return (
     <div className="min-h-screen pb-10">
-      <Header title="Player" back={() => go("stats")}>
+      <Header title="Player" back={() => backFromPlayer()}>
         <div className="mt-2 flex flex-col items-center">
           <Badge name={p.name} size={72} />
           <p className="mt-2 text-2xl font-extrabold text-fg">{p.name}</p>
