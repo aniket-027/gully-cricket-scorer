@@ -1,7 +1,7 @@
 import * as E from "../../engine/engine";
 import type { Match } from "../../engine/types";
 import {
-  bestPlayer, busiestDuel, careerSpeed, careerWicketSpeed, finished, ranking, hallOfShame, matchupRecords, milestones, overview, partnershipRecords, playerStreaks, records, teamStreaks,
+  bestPlayer, busiestDuel, careerSpeed, careerWicketSpeed, dayRecords, finished, ranking, hallOfShame, matchupRecords, milestones, overview, partnershipRecords, playerStreaks, records, teamStreaks,
   type HallOfShame, type MilestoneKind, type PlayerMilestones, type Rated, type Rec, type Records, type ShameRow, type SpeedBoard,
 } from "../../records";
 import { seriesMatches, seriesScore, type Series } from "../../engine/series";
@@ -56,7 +56,7 @@ export interface RecordGroup { title: string; keys: (keyof Records)[] }
 
 export const RECORD_GROUPS: RecordGroup[] = [
   { title: "Batting", keys: ["highestScore", "mostSixesInnings"] },
-  { title: "Bowling", keys: ["bestBowling", "mostRunsInOver"] },
+  { title: "Bowling", keys: ["bestBowling"] },
   { title: "Team", keys: ["highestTotal", "lowestAllOut", "closestFinish", "biggestWinRuns", "biggestWinWickets", "biggestCollapse"] },
 ];
 
@@ -106,7 +106,7 @@ export const SHAME: ShameGroup[] = [
   { key: "runOutsSuffered", title: "Run out", blurb: "Left stranded halfway down the pitch.", unit: (n) => plural(n, "run out"), empty: "Everyone made their ground so far.", lead: (r) => `${r.name} has been run out ${plural(r.value, "time")}.` },
   { key: "runOutsCaused", title: "Safe while a partner was run out", blurb: "Was at the other end when a partner fell short. Who called it? The app does not know.", unit: (n) => plural(n, "partner"), empty: "No partners left stranded.", lead: (r) => `${r.name} watched ${plural(r.value, "partner")} walk back.` },
   { key: "extrasBowled", title: "Wides and no-balls", blurb: "Free runs, gift-wrapped.", unit: (n) => plural(n, "extra"), empty: "Line and length all round. Suspiciously disciplined.", lead: (r) => `${r.name} gifted ${plural(r.value, "extra")}.` },
-  { key: "expensiveOvers", title: "Most expensive over", blurb: "The over everyone still brings up.", unit: (n) => plural(n, "run"), empty: "No over has gone for runs yet.", lead: (r) => `${r.name} went for ${plural(r.value, "run")} in one over.` },
+  { key: "expensiveOvers", title: "Most runs conceded in an over", blurb: "The most expensive over everyone still brings up.", unit: (n) => plural(n, "run"), empty: "No over has gone for runs yet.", lead: (r) => `${r.name} conceded ${plural(r.value, "run")} in one over.` },
 ];
 
 /** The groups shown before "More groups". */
@@ -186,10 +186,11 @@ export function topList(matches: Match[], fmt: Fmt, metric: TopMetric, n = 8, se
 
 export interface SeriesRecordTile { title: string; big: string; detail: string; who: string; seriesId: string; player?: string }
 
-/** All-time series records across ended series only: most individual runs and highest total runs in a series. */
+/** All-time series records across ended series only: most runs, most wickets, and highest total runs in a series. */
 export function seriesRecords(series: Series[], matches: Match[], fmt: Fmt): SeriesRecordTile[] {
   const fmtMatches = finished(matches, fmt);
   let bestInd: { runs: number; balls: number; name: string; seriesName: string; seriesId: string } | null = null;
+  let bestWkt: { wickets: number; conceded: number; legal: number; name: string; seriesName: string; seriesId: string } | null = null;
   let bestTot: { runs: number; games: number; seriesName: string; seriesId: string } | null = null;
 
   for (const s of series) {
@@ -205,13 +206,45 @@ export function seriesRecords(series: Series[], matches: Match[], fmt: Fmt): Ser
       if (p.runs > 0 && (!bestInd || p.runs > bestInd.runs || (p.runs === bestInd.runs && p.balls < bestInd.balls))) {
         bestInd = { runs: p.runs, balls: p.balls, name: p.name, seriesName: s.name, seriesId: s.id };
       }
+      if (p.wickets > 0 && (!bestWkt || p.wickets > bestWkt.wickets || (p.wickets === bestWkt.wickets && (p.conceded < bestWkt.conceded || (p.conceded === bestWkt.conceded && p.legal < bestWkt.legal))))) {
+        bestWkt = { wickets: p.wickets, conceded: p.conceded, legal: p.legal, name: p.name, seriesName: s.name, seriesId: s.id };
+      }
     }
   }
 
   const out: SeriesRecordTile[] = [];
   if (bestInd) out.push({ title: "Most runs in a series", big: String(bestInd.runs), detail: `${bestInd.balls} balls · ${bestInd.seriesName}`, who: bestInd.name, seriesId: bestInd.seriesId, player: bestInd.name });
+  if (bestWkt) out.push({ title: "Most wickets in a series", big: String(bestWkt.wickets), detail: `${plural(bestWkt.conceded, "run")} · ${bestWkt.seriesName}`, who: bestWkt.name, seriesId: bestWkt.seriesId, player: bestWkt.name });
   if (bestTot) out.push({ title: "Highest-scoring series", big: String(bestTot.runs), detail: `${plural(bestTot.games, "match", "matches")}`, who: bestTot.seriesName, seriesId: bestTot.seriesId });
   return out;
+}
+
+export interface PlayerBestSeries {
+  runs: { runs: number; balls: number; seriesName: string; seriesId: string } | null;
+  wickets: { wickets: number; conceded: number; seriesName: string; seriesId: string } | null;
+}
+
+/** One player's highest runs and wickets in any ended series (respects a filtered match pool for year views). */
+export function playerBestSeries(series: Series[], pool: Match[], allMatches: Match[], name: string, fmt: Fmt = "limited"): PlayerBestSeries {
+  const key = name.trim().toLowerCase();
+  if (!key) return { runs: null, wickets: null };
+  const fmtMatches = finished(pool, fmt);
+  let runs: PlayerBestSeries["runs"] = null;
+  let wickets: PlayerBestSeries["wickets"] = null;
+  for (const s of series) {
+    if (!seriesScore(s, allMatches).done) continue;
+    const sMatches = seriesMatches(s, fmtMatches);
+    if (!sMatches.length) continue;
+    const p = seriesPlayers(s, sMatches).find((x) => x.name.trim().toLowerCase() === key);
+    if (!p) continue;
+    if (p.runs > 0 && (!runs || p.runs > runs.runs || (p.runs === runs.runs && p.balls < runs.balls))) {
+      runs = { runs: p.runs, balls: p.balls, seriesName: s.name, seriesId: s.id };
+    }
+    if (p.wickets > 0 && (!wickets || p.wickets > wickets.wickets || (p.wickets === wickets.wickets && p.conceded < wickets.conceded))) {
+      wickets = { wickets: p.wickets, conceded: p.conceded, seriesName: s.name, seriesId: s.id };
+    }
+  }
+  return { runs, wickets };
 }
 
 export interface HeroPick { key: "best" | "highestScore" | "bestBowling" | "fastest"; label: string; big: string; who: string; matchId?: string; player?: string }
@@ -266,7 +299,7 @@ export function bookData(matches: Match[], teams: { name: string }[], fmt: Fmt =
   const speed = careerSpeed(matches, fmt), wicketSpeed = careerWicketSpeed(matches, fmt);
   const o = overview(matches, fmt), best = bestPlayer(matches, fmt), rec = records(matches, fmt), ms = milestones(matches, fmt);
   return {
-    o, speed, wicketSpeed, seriesRec: seriesRecords(series, matches, fmt), partnerships: partnershipRecords(matches, fmt), matchups: matchupRecords(matches, fmt),
+    o, speed, wicketSpeed, dayRec: dayRecords(matches, fmt), seriesRec: seriesRecords(series, matches, fmt), partnerships: partnershipRecords(matches, fmt), matchups: matchupRecords(matches, fmt),
     tops: Object.fromEntries(TOP_METRICS.map((t) => [t.v, topList(matches, fmt, t.v, 8, series)])) as Record<TopMetric, TopRow[]>,
     heroes: heroRecords(best, rec, speed), best, why: best ? bestWhy(matches, fmt, best) : null, rec, ms, feed: milestoneFeed(ms),
     shame: hallOfShame(matches, fmt), duel: defaultDuel(matches, fmt), rival: defaultRivalry(matches, teams, fmt), players: playerStreaks(matches, fmt), teams: teamStreaks(matches, teams, fmt),
