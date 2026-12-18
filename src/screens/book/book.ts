@@ -1,7 +1,7 @@
 import * as E from "../../engine/engine";
 import type { Match } from "../../engine/types";
 import {
-  bestPlayer, busiestDuel, careerSpeed, careerWicketSpeed, dayRecords, finished, ranking, hallOfShame, matchupRecords, milestones, overview, partnershipRecords, playerStreaks, records, teamStreaks,
+  bestPlayer, busiestDuel, careerSpeed, careerWicketSpeed, dayRecords, finished, ranking, hallOfShame, matchupRecords, milestones, overview, partnershipRecords, records,
   type HallOfShame, type MilestoneKind, type PlayerMilestones, type Rated, type Rec, type Records, type ShameRow, type SpeedBoard,
 } from "../../records";
 import { seriesMatches, seriesScore, type Series } from "../../engine/series";
@@ -11,14 +11,16 @@ import { leaders, type Fmt } from "../../stats";
 import { skillScore, tierOf } from "../../playerCard";
 import { playFooter } from "../../playStore";
 
-/** Words and summaries for the Gully Book screen, shared by the web and the app. */
+/** Words and summaries for the Gully Book screen. */
 
-export type Section = "fame" | "shame" | "streaks" | "rivals" | "milestones";
+export type Section = "fame" | "shame" | "rivals" | "milestones";
 
-/** Jump chips, in page order. */
+/** Top tabs, in order. */
 export const SECTIONS: { v: Section; label: string }[] = [
-  { v: "fame", label: "Fame" }, { v: "shame", label: "Shame" }, { v: "streaks", label: "Streaks" },
-  { v: "rivals", label: "Rivals" }, { v: "milestones", label: "Milestones" },
+  { v: "fame", label: "Fame" },
+  { v: "shame", label: "Shame" },
+  { v: "rivals", label: "Rivals" },
+  { v: "milestones", label: "Milestones" },
 ];
 
 const DAY = 86_400_000;
@@ -39,12 +41,12 @@ const name = (r: Rec) => r.name;
 export const RECORD_ROWS: RecordRow[] = [
   { key: "highestScore", label: "Highest score", big: lead, who: name, player: true },
   { key: "bestBowling", label: "Best bowling", big: (r) => r.text, who: name, player: true },
-  { key: "mostSixesInnings", label: "Most sixes in an innings", big: num, who: name, player: true },
+  { key: "mostSixesInnings", label: "Most sixes (1 inn)", big: num, who: name, player: true },
   { key: "highestTotal", label: "Highest team total", big: lead, who: name, player: false },
   { key: "lowestAllOut", label: "Lowest all-out total", big: num, who: name, player: false },
   { key: "closestFinish", label: "Closest finish", big: () => null, who: name, player: false },
-  { key: "biggestWinRuns", label: "Biggest win by runs", big: num, who: name, player: false },
-  { key: "biggestWinWickets", label: "Biggest win by wickets", big: num, who: name, player: false },
+  { key: "biggestWinRuns", label: "Biggest win (runs)", big: num, who: name, player: false },
+  { key: "biggestWinWickets", label: "Biggest win (wickets)", big: num, who: name, player: false },
   { key: "mostRunsInOver", label: "Most runs in an over", big: num, who: (r) => `Bowled by ${r.name}`, player: true },
   { key: "biggestCollapse", label: "Biggest collapse", big: num, who: (r) => `${r.name} batting`, player: false },
 ];
@@ -52,28 +54,37 @@ export const RECORD_ROWS: RecordRow[] = [
 /** The record's longer line, left out when it only repeats the big number. */
 export const recordDetail = (row: RecordRow, r: Rec) => (row.big(r) === r.text ? null : r.text);
 
-export interface RecordGroup { title: string; keys: (keyof Records)[] }
+export interface RecordGroup { title: string; subtitle: string; keys: (keyof Records)[] }
 
+/** Positive Hall of Fame record groups only. Lowest all-out & biggest collapse live in Hall of Shame. */
 export const RECORD_GROUPS: RecordGroup[] = [
-  { title: "Batting", keys: ["highestScore", "mostSixesInnings"] },
-  { title: "Bowling", keys: ["bestBowling"] },
-  { title: "Team", keys: ["highestTotal", "lowestAllOut", "closestFinish", "biggestWinRuns", "biggestWinWickets", "biggestCollapse"] },
+  { title: "Individual records", subtitle: "Best single-innings batting & bowling", keys: ["highestScore", "bestBowling", "mostSixesInnings"] },
+  { title: "Team & match records", subtitle: "Biggest totals, wins & closest finishes", keys: ["highestTotal", "biggestWinRuns", "biggestWinWickets", "closestFinish"] },
 ];
 
-/** Already shown as headline tiles, so the grouped grid skips them. */
-export const HERO_RECORD_KEYS: (keyof Records)[] = ["highestScore", "bestBowling"];
+/** Negative team records moved into Hall of Shame. */
+export const SHAME_RECORD_KEYS: (keyof Records)[] = ["lowestAllOut", "biggestCollapse"];
 
 export interface RecordTile { row: RecordRow; rec: Rec }
 
-/** Record tiles per group, leaving out records nobody has set and the ones in skip. */
-export function recordGroups(rec: Records, skip: (keyof Records)[] = HERO_RECORD_KEYS): { title: string; tiles: RecordTile[] }[] {
+/** Fame record tiles per group, omitting unset records. */
+export function recordGroups(rec: Records, skip: (keyof Records)[] = []): { title: string; subtitle: string; tiles: RecordTile[] }[] {
   return RECORD_GROUPS.map((g) => ({
     title: g.title,
+    subtitle: g.subtitle,
     tiles: g.keys.filter((k) => !skip.includes(k)).flatMap((k) => {
       const row = RECORD_ROWS.find((r) => r.key === k)!, r = rec[k];
       return r ? [{ row, rec: r }] : [];
     }),
   })).filter((g) => g.tiles.length);
+}
+
+/** Shame team/collapse record tiles for the top of Hall of Shame. */
+export function shameRecordTiles(rec: Records): RecordTile[] {
+  return SHAME_RECORD_KEYS.flatMap((k) => {
+    const row = RECORD_ROWS.find((r) => r.key === k)!, r = rec[k];
+    return r ? [{ row, rec: r }] : [];
+  });
 }
 
 const FEED: Record<MilestoneKind, (n: string) => string> = {
@@ -91,28 +102,30 @@ const FEED: Record<MilestoneKind, (n: string) => string> = {
 
 export interface FeedItem { name: string; kind: MilestoneKind; label: string; line: string; matchId: string; date: number; isNew: boolean }
 
-/** Every player's milestones in one list, newest first. New means earned in the last 7 days. */
+/** Positive milestones in one list, newest first (golden ducks live in Hall of Shame). */
 export function milestoneFeed(rows: PlayerMilestones[], now = Date.now()): FeedItem[] {
-  return rows.flatMap((p) => p.items.map((it) => ({
-    name: p.name, kind: it.kind, label: it.label, line: FEED[it.kind](p.name), matchId: it.matchId, date: it.date, isNew: now - it.date < 7 * DAY,
-  }))).sort((a, b) => b.date - a.date || a.name.localeCompare(b.name));
+  return rows.flatMap((p) =>
+    p.items
+      .filter((it) => it.kind !== "goldenDuck")
+      .map((it) => ({
+        name: p.name, kind: it.kind, label: it.label, line: FEED[it.kind](p.name), matchId: it.matchId, date: it.date, isNew: now - it.date < 7 * DAY,
+      })),
+  ).sort((a, b) => b.date - a.date || a.name.localeCompare(b.name));
 }
 
 export interface ShameGroup { key: keyof HallOfShame; title: string; blurb: string; unit: (n: number) => string; empty: string; lead: (r: ShameRow) => string }
 
 export const SHAME: ShameGroup[] = [
-  { key: "ducks", title: "Ducks", blurb: "Walked in, walked back, scoreboard untouched.", unit: (n) => plural(n, "duck"), empty: "Not a single duck yet. Enjoy it while it lasts.", lead: (r) => `${r.name} leads the duck count with ${plural(r.value, "duck")}.` },
-  { key: "goldenDucks", title: "Golden ducks", blurb: "Out first ball. It happens to the best.", unit: (n) => plural(n, "golden duck"), empty: "Nobody has gone first ball. Yet.", lead: (r) => `${r.name} has gone first ball ${plural(r.value, "time")}.` },
-  { key: "runOutsSuffered", title: "Run out", blurb: "Left stranded halfway down the pitch.", unit: (n) => plural(n, "run out"), empty: "Everyone made their ground so far.", lead: (r) => `${r.name} has been run out ${plural(r.value, "time")}.` },
-  { key: "runOutsCaused", title: "Safe while a partner was run out", blurb: "Was at the other end when a partner fell short. Who called it? The app does not know.", unit: (n) => plural(n, "partner"), empty: "No partners left stranded.", lead: (r) => `${r.name} watched ${plural(r.value, "partner")} walk back.` },
-  { key: "extrasBowled", title: "Wides and no-balls", blurb: "Free runs, gift-wrapped.", unit: (n) => plural(n, "extra"), empty: "Line and length all round. Suspiciously disciplined.", lead: (r) => `${r.name} gifted ${plural(r.value, "extra")}.` },
-  { key: "expensiveOvers", title: "Most runs conceded in an over", blurb: "The most expensive over everyone still brings up.", unit: (n) => plural(n, "run"), empty: "No over has gone for runs yet.", lead: (r) => `${r.name} conceded ${plural(r.value, "run")} in one over.` },
+  { key: "expensiveOvers", title: "Most expensive over", blurb: "Most runs conceded by a bowler in a single over.", unit: (n) => plural(n, "run"), empty: "No over has gone for runs yet.", lead: (r) => `${r.name} conceded ${plural(r.value, "run")} in one over.` },
+  { key: "ducks", title: "Most ducks", blurb: "Dismissed without scoring a single run.", unit: (n) => plural(n, "duck"), empty: "Not a single duck yet.", lead: (r) => `${r.name} leads with ${plural(r.value, "duck")}.` },
+  { key: "goldenDucks", title: "Golden ducks", blurb: "Out on the very first ball faced.", unit: (n) => plural(n, "golden duck"), empty: "Nobody has gone first ball yet.", lead: (r) => `${r.name} has gone first ball ${plural(r.value, "time")}.` },
+  { key: "runOutsSuffered", title: "Most run outs", blurb: "Caught short of the crease.", unit: (n) => plural(n, "run out"), empty: "No run outs yet.", lead: (r) => `${r.name} has been run out ${plural(r.value, "time")}.` },
+  { key: "runOutsCaused", title: "Partners run out", blurb: "At the non-striker's end when a partner was run out.", unit: (n) => plural(n, "partner"), empty: "No partners left stranded.", lead: (r) => `${r.name} watched ${plural(r.value, "partner")} walk back.` },
+  { key: "extrasBowled", title: "Wides & no-balls", blurb: "Most free extras gifted with the ball.", unit: (n) => plural(n, "extra"), empty: "Clean bowling all round.", lead: (r) => `${r.name} gifted ${plural(r.value, "extra")}.` },
 ];
 
-/** The groups shown before "More groups". */
-export const SHAME_FIRST: (keyof HallOfShame)[] = ["ducks", "runOutsSuffered", "expensiveOvers"];
+export const SHAME_FIRST: (keyof HallOfShame)[] = ["expensiveOvers", "ducks", "goldenDucks", "runOutsSuffered"];
 
-/** One roast line for the group's worst entry, or null when nobody is on it yet. */
 export const shameLead = (g: ShameGroup, rows: ShameRow[]): string | null => (rows[0] ? g.lead(rows[0]) : null);
 
 /** Why the best player tops the ranking, from the same numbers the rating uses. */
@@ -139,7 +152,7 @@ export function topList(matches: Match[], fmt: Fmt, metric: TopMetric, n = 8, se
   if (metric === "rating") {
     return ranking(matches, fmt, 1).slice(0, n).map((r, i) => {
       const score = skillScore(r.rating);
-      return { rank: i + 1, name: r.name, value: score, sub: `${tierOf(score)}, ${plural(r.matches, "match", "matches")}` };
+      return { rank: i + 1, name: r.name, value: score, sub: `${tierOf(score)} · ${plural(r.matches, "match", "matches")}` };
     });
   }
   if (metric === "potm") {
@@ -249,34 +262,15 @@ export function playerBestSeries(series: Series[], pool: Match[], allMatches: Ma
 
 export interface HeroPick { key: "best" | "highestScore" | "bestBowling" | "fastest"; label: string; big: string; who: string; matchId?: string; player?: string }
 
-/** The headline records: best player, highest score, best bowling and the quickest to a run mark. */
-export function heroRecords(best: Rated | null, rec: Records, speed: SpeedBoard[]): HeroPick[] {
+/** Quickest to a career run mark, shown alongside Individual Records. */
+export function fastestHero(speed: SpeedBoard[]): HeroPick | null {
   const fast = speed.find((b) => b.rows.length && b.runs === 50) ?? speed.find((b) => b.rows.length);
-  const picks: (HeroPick | null)[] = [
-    best ? { key: "best", label: "Best player", big: String(skillScore(best.rating)), who: best.name, player: best.name } : null,
-    rec.highestScore ? { key: "highestScore", label: "Highest score", big: lead(rec.highestScore), who: rec.highestScore.name, matchId: rec.highestScore.matchId } : null,
-    rec.bestBowling ? { key: "bestBowling", label: "Best bowling", big: rec.bestBowling.text, who: rec.bestBowling.name, matchId: rec.bestBowling.matchId } : null,
-    fast ? { key: "fastest", label: `Fastest to ${fast.runs}`, big: `${fast.rows[0].balls} balls`, who: fast.rows[0].name, matchId: fast.rows[0].matchId } : null,
-  ];
-  return picks.filter((p): p is HeroPick => !!p);
+  if (!fast) return null;
+  return { key: "fastest", label: `Fastest to ${fast.runs} runs`, big: `${fast.rows[0].balls} balls`, who: fast.rows[0].name, matchId: fast.rows[0].matchId, player: fast.rows[0].name };
 }
 
 /** The batter and bowler who have met most often, so head to head opens with an answer. */
 export const defaultDuel = (matches: Match[], fmt: Fmt): [string, string] | null => busiestDuel(matches, fmt);
-
-/** The saved-team pair with the most finished games together, else the first two teams. */
-export function defaultRivalry(matches: Match[], teams: { name: string }[], fmt: Fmt): [string, string] | null {
-  if (teams.length < 2) return null;
-  const pool = finished(matches, fmt).filter((m) => !E.isSolo(m)), played = (a: string, b: string) =>
-    pool.filter((m) => { const n = m.teams.map((t) => t.name.toLowerCase()); return n.includes(a.toLowerCase()) && n.includes(b.toLowerCase()); }).length;
-  let top: [string, string] = [teams[0].name, teams[1].name], topN = -1;
-  for (let i = 0; i < teams.length; i++) for (let j = i + 1; j < teams.length; j++) {
-    if (teams[i].name.toLowerCase() === teams[j].name.toLowerCase()) continue;
-    const c = played(teams[i].name, teams[j].name);
-    if (c > topN) { top = [teams[i].name, teams[j].name]; topN = c; }
-  }
-  return top;
-}
 
 export interface Summary { fmt: Fmt; played: number; since: number | null; runs: number; sixes: number; wickets: number; ducks: number; best: Rated | null; records: Records }
 
@@ -286,7 +280,7 @@ export function shareSummary(s: Summary): string {
   return [
     "Our Gully Book",
     `${plural(s.played, "match", "matches")}${s.since ? ` since ${dateText(s.since)}` : ""}`,
-    `${plural(s.runs, "run")}, ${plural(s.sixes, "six", "sixes")}, ${plural(s.wickets, "wicket")}, ${plural(s.ducks, "duck")}`,
+    `${plural(s.runs, "run")}, ${plural(s.sixes, "six", "sixes")}, ${plural(s.wickets, "wicket")}`,
     s.best ? `Best player: ${s.best.name}, rating ${s.best.rating}` : "",
     r.highestScore ? `Highest score: ${r.highestScore.name} ${r.highestScore.text}` : "",
     r.bestBowling ? `Best bowling: ${r.bestBowling.name} ${r.bestBowling.text}` : "",
@@ -294,15 +288,27 @@ export function shareSummary(s: Summary): string {
   ].filter(Boolean).concat("", playFooter("book_text")).join("\n");
 }
 
-/** Everything the book shows for one format. Memoise it on matches, teams and format. */
-export function bookData(matches: Match[], teams: { name: string }[], fmt: Fmt = "limited", series: Series[] = []) {
+/** Everything the book shows for one format. Memoise it on matches and series. */
+export function bookData(matches: Match[], _teams: { name: string }[], fmt: Fmt = "limited", series: Series[] = []) {
   const speed = careerSpeed(matches, fmt), wicketSpeed = careerWicketSpeed(matches, fmt);
-  const o = overview(matches, fmt), best = bestPlayer(matches, fmt), rec = records(matches, fmt), ms = milestones(matches, fmt);
+  const o = overview(matches, fmt), best = bestPlayer(matches, fmt), rec = records(matches, fmt);
+  const rawMs = milestones(matches, fmt);
+  const ms = rawMs
+    .map((p) => ({ ...p, items: p.items.filter((it) => it.kind !== "goldenDuck") }))
+    .filter((p) => p.items.length > 0);
   return {
-    o, speed, wicketSpeed, dayRec: dayRecords(matches, fmt), seriesRec: seriesRecords(series, matches, fmt), partnerships: partnershipRecords(matches, fmt), matchups: matchupRecords(matches, fmt),
+    o, speed, wicketSpeed,
+    fastest: fastestHero(speed),
+    dayRec: dayRecords(matches, fmt),
+    seriesRec: seriesRecords(series, matches, fmt),
+    partnerships: partnershipRecords(matches, fmt),
+    matchups: matchupRecords(matches, fmt),
     tops: Object.fromEntries(TOP_METRICS.map((t) => [t.v, topList(matches, fmt, t.v, 8, series)])) as Record<TopMetric, TopRow[]>,
-    heroes: heroRecords(best, rec, speed), best, why: best ? bestWhy(matches, fmt, best) : null, rec, ms, feed: milestoneFeed(ms),
-    shame: hallOfShame(matches, fmt), duel: defaultDuel(matches, fmt), rival: defaultRivalry(matches, teams, fmt), players: playerStreaks(matches, fmt), teams: teamStreaks(matches, teams, fmt),
+    best, why: best ? bestWhy(matches, fmt, best) : null, rec,
+    shameRecs: shameRecordTiles(rec),
+    ms, feed: milestoneFeed(rawMs),
+    shame: hallOfShame(matches, fmt),
+    duel: defaultDuel(matches, fmt),
     summary: shareSummary({ fmt, played: o.played, since: o.first, runs: o.runs, sixes: o.sixes, wickets: o.wickets, ducks: o.ducks, best, records: rec }),
   };
 }
