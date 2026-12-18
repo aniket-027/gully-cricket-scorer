@@ -1,51 +1,27 @@
-import { useState } from "react";
-import { accountsSupported, useAccount } from "./account";
-import { AccountSheet } from "./accountUi";
-import { BACKUP_PROMO_TEXT, FEEDBACK_EMAIL, feedbackMailto, HELP_FAQ, parseStamp, showBackupPromo } from "./nudges";
-import { useStore } from "./store";
 import { Sheet } from "./ui";
 
-/** FAQ and send feedback. The web has no intro to replay. */
+const FAQ: { q: string; a: string }[] = [
+  { q: "How do I start a match?", a: "Tap Start new match on Home. Add the two teams and players, pick the overs and rules, then start." },
+  { q: "How do I score a ball?", a: "Tap the runs on the keypad after each ball: 0 to 6, or Out for a wicket. Tapped the wrong one? Undo takes back the last ball and Redo puts it back. Tap any ball in this over to fix it." },
+  { q: "Wides, no-balls and other extras", a: "Tap Wide, No ball, Bye or Leg bye first, then the runs taken off that ball. A wide or no-ball adds a run and is bowled again." },
+  { q: "Can I change the rules or overs mid-match?", a: "Yes. Tap the overs under the score, or open More and pick Change overs. Rules are under More too, and every change shows in the change log." },
+  { q: "Will I lose my matches?", a: "Matches stay on this browser and update automatically from your group's archive. You can also save or restore a backup file from the Backup button on Home." },
+  { q: "What is Gully Book?", a: "Gully Book keeps records, partnerships, matchup stats, milestones and bragging rights from every match." },
+];
+
+/** Quick scoring FAQ without feedback or sign-in prompts. */
 export function HelpSheet({ onClose }: { onClose: () => void }) {
-  const [copied, setCopied] = useState(false);
   return (
     <Sheet title="Help" onClose={onClose}>
-      <a href={feedbackMailto("Web app")} className="press flex min-h-12 w-full items-center justify-center rounded-2xl border-2 border-line bg-panel font-semibold text-fg">Send feedback</a>
-      <p className="mt-5 mb-1 text-xs font-medium text-mute">Questions people ask</p>
+      <p className="mb-1 text-xs font-medium text-mute">Questions people ask</p>
       <div className="border-t border-line">
-        {HELP_FAQ.map((f) => (
+        {FAQ.map((f) => (
           <details key={f.q} className="border-b border-line">
             <summary className="flex min-h-12 cursor-pointer items-center py-3 text-[15px] font-medium text-fg">{f.q}</summary>
             <p className="pb-3 text-sm leading-6 text-teal">{f.a}</p>
           </details>
         ))}
       </div>
-      <p className="mt-4 text-[13px] leading-5 text-mute">
-        Stuck, found a bug or want a rule added? Email <span className="select-all text-teal">{FEEDBACK_EMAIL}</span>.{" "}
-        <button type="button" onClick={() => void navigator.clipboard?.writeText(FEEDBACK_EMAIL).then(() => setCopied(true)).catch(() => {})}
-          aria-label="Copy email address" className="press font-semibold text-sun">{copied ? "Copied" : "Copy"}</button>
-      </p>
     </Sheet>
-  );
-}
-
-const PROMO_KEY = "gully-backup-promo-off";
-const readStamp = () => { try { return parseStamp(localStorage.getItem(PROMO_KEY)); } catch { return null; } };
-
-/** Nudges a signed-out browser with a few matches to sign in. Dismissing snoozes it for 14 days. */
-export function BackupPromo() {
-  const signedIn = useAccount((s) => !!(s.phone || s.google));
-  const count = useStore((s) => s.matches.length);
-  const [off, setOff] = useState(readStamp);
-  const [open, setOpen] = useState(false);
-  if (!showBackupPromo({ supported: accountsSupported, signedIn, matches: count, dismissedAt: off, now: Date.now() })) return open ? <AccountSheet onClose={() => setOpen(false)} /> : null;
-  const dismiss = () => { const t = Date.now(); setOff(t); try { localStorage.setItem(PROMO_KEY, String(t)); } catch { /* private mode */ } };
-  return (
-    <div className="flex items-center gap-3 rounded-3xl border border-sun/35 bg-sun/10 p-3.5">
-      <p className="flex-1 text-[13px] leading-5 text-teal">{BACKUP_PROMO_TEXT}</p>
-      <button type="button" onClick={() => setOpen(true)} aria-label="Sign in to back up your matches" className="press min-h-10 shrink-0 rounded-full bg-sun px-3.5 text-[13px] font-bold text-ink">Sign in</button>
-      <button type="button" onClick={dismiss} aria-label="Hide for now" className="press -mr-1 grid h-10 w-10 shrink-0 place-items-center rounded-full text-mute">✕</button>
-      {open && <AccountSheet onClose={() => setOpen(false)} />}
-    </div>
   );
 }
