@@ -9,14 +9,11 @@ import { track } from "../track";
 import { EV } from "../events";
 import { flipCoin, noToss, tossWon } from "../toss";
 import { flag, matchStartParams, presetIdOf } from "../matchEvents";
-import { OpenersSheet, SoloTurnSheet } from "../sheets";
+import { OpenersSheet } from "../sheets";
 import { Badge, Card, cx, Header, PrimaryButton, Segmented, Sheet } from "../ui";
 import { fairTeams, ratingsFor, type FairSplit } from "../records";
-import { applyPreset, type PresetId } from "../presets";
-import {
-  DEFAULT_RULES, buildTeams, draftMatch, forMatch, modeOf, pairsOf, protectIds, roster, ruleSummary, shows, shuffled, soloSettings, withMode, type Mode,
-} from "../setupOptions";
-import { ChaseCard, FairStrip, FrenchFirst, OversCard, PairsCard, PairsStartSheet, PresetRow, RulesCardView, RulesEditor } from "../setupParts";
+import { DEFAULT_RULES, buildTeams, roster, shuffled } from "../setupOptions";
+import { ChaseCard, FairStrip, OversCard, RulesCardView, RulesEditor } from "../setupParts";
 
 /** Splits "Rahul, Amit\nSam" into names, so a squad can be pasted in one go. */
 const splitNames = (v: string) => v.split(/[,\n]/).map((n) => n.trim()).filter(Boolean);
@@ -124,96 +121,37 @@ function PickPlayers({ names, chosen, onClose, onSplit, onFair }: {
   );
 }
 
-/** Solo: one list of everyone playing, in batting order. Saved teams and past names add in one tap. */
-function SoloPlayers({ names, setNames, known }: { names: string[]; setNames: (n: string[]) => void; known: string[] }) {
-  const saved = useStore((s) => s.teams);
-  const [v, setV] = useState("");
-  const add = (list: string[]) => {
-    const have = new Set(names.map((n) => n.toLowerCase()));
-    const fresh = list.filter((n) => !have.has(n.toLowerCase()) && have.add(n.toLowerCase()));
-    if (fresh.length) setNames([...names, ...fresh]);
-  };
-  return (
-    <Card>
-      <p className="font-semibold text-fg">Who's playing?</p>
-      <p className="text-xs text-mute">Everyone bats on their own. Most runs wins.</p>
-      {saved.length > 0 && (
-        <div className="mt-3">
-          <p className="mb-1.5 text-xs font-semibold text-mute">Your teams, tap to add everyone</p>
-          <div className="flex gap-2 overflow-x-auto pb-1">
-            {saved.map((t) => (
-              <button key={t.id} onClick={() => add(t.players.map((p) => p.name))} className="press shrink-0 rounded-full border border-line bg-key px-3 py-2 text-sm font-semibold text-fg">
-                {t.name} <span className="opacity-60">· {t.players.length}</span></button>
-            ))}
-          </div>
-        </div>
-      )}
-      <div className="mt-3 flex flex-wrap gap-2">
-        {names.map((n) => (
-          <span key={n} className="flex min-h-10 items-center rounded-full bg-sun-soft pl-3 text-sm font-semibold text-fg">
-            {n}
-            <button onClick={() => setNames(names.filter((x) => x !== n))} aria-label={`Remove ${n}`} className="press grid h-10 w-9 place-items-center text-mute">✕</button>
-          </span>
-        ))}
-        {names.length < 2 && Array.from({ length: 2 - names.length }, (_, i) => (
-          <span key={i} className="flex min-h-10 items-center rounded-full border border-dashed border-line px-3 text-sm text-mute">Player {names.length + i + 1}</span>
-        ))}
-      </div>
-      <form className="mt-3 flex gap-2" onSubmit={(e) => { e.preventDefault(); add(splitNames(v)); setV(""); }}>
-        <input value={v} onChange={(e) => setV(e.target.value)} placeholder="Type names, comma between" maxLength={300} enterKeyHint="done" aria-label="Add players"
-          className="min-h-12 flex-1 rounded-2xl border-2 border-line bg-panel px-4 text-base outline-none focus:border-sun" />
-        <button className="press min-h-12 rounded-2xl bg-raised px-4 font-semibold text-white disabled:opacity-40" disabled={!v.trim()}>Add</button>
-      </form>
-      {suggestNames(known, typedName(v)).length > 0 && (
-        <div className="mt-2 flex flex-wrap gap-2" role="listbox" aria-label="Saved players that match">
-          {suggestNames(known, typedName(v)).map((n) => <button key={n} role="option" aria-selected={false} onClick={() => { add([n]); setV(withoutTypedName(v)); }} className="press rounded-full border border-sun bg-sun-soft px-3 py-2 text-sm font-semibold text-fg">{n}</button>)}
-        </div>
-      )}
-      {known.length > 0 && (
-        <div className="mt-3">
-          <p className="mb-1.5 text-xs font-semibold text-mute">Played before, tap to add</p>
-          <div className="flex gap-2 overflow-x-auto pb-1">
-            {known.slice(0, 30).map((n) => <button key={n} onClick={() => add([n])} className="press shrink-0 rounded-full border border-line bg-key px-3 py-2 text-sm font-semibold text-fg">+ {n}</button>)}
-          </div>
-        </div>
-      )}
-    </Card>
-  );
-}
-
-/** Solo: the batting order, with a shuffle and a nudge up for each name. */
-function BattingOrder({ names, setNames }: { names: string[]; setNames: (n: string[]) => void }) {
-  const up = (i: number) => { const l = [...names]; [l[i - 1], l[i]] = [l[i], l[i - 1]]; setNames(l); };
-  function shuffle() {
-    const l = [...names];
-    for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; }
-    setNames(l);
-  }
-  return (
-    <Card>
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-sm font-semibold text-teal">Who bats first</p>
-        <button onClick={shuffle} disabled={names.length < 2} className="press min-h-10 rounded-full border border-line bg-key px-3 text-sm font-semibold text-fg disabled:opacity-40">🔀 Shuffle</button>
-      </div>
-      {names.length ? (
-        <ol className="mt-2 divide-y divide-line">
-          {names.map((n, i) => (
-            <li key={n} className="flex min-h-12 items-center gap-3">
-              <span className="w-6 text-sm font-bold text-mute tabular-nums">{i + 1}</span>
-              <span className="flex-1 truncate font-semibold text-fg">{n}</span>
-              {i > 0 && <button onClick={() => up(i)} aria-label={`Move ${n} up`} className="press grid h-10 w-10 place-items-center rounded-xl bg-key text-fg">↑</button>}
-            </li>
-          ))}
-        </ol>
-      ) : <p className="mt-2 text-sm text-mute">Add players and they line up here in batting order.</p>}
-    </Card>
-  );
-}
-
 const sameList = (x: string[], y: string[]) => x.length === y.length && x.every((n, i) => n.toLowerCase() === y[i].toLowerCase());
 
-/** Named players plus the "Player n" placeholders the team will be padded with, in batting order. */
-const padded = (names: string[], size: number) => [...names, ...Array.from({ length: Math.max(0, size - names.length) }, (_, i) => `Player ${names.length + i + 1}`)];
+/** Keep only standard limited-overs cricket rules, last man stands, one-tip catch, and common player bowling flag. */
+function standardRules(r: Rules, hasCommon = true): Rules {
+  const overs = Math.max(1, Number.isFinite(r.overs) && r.overs >= 1 ? Math.round(r.overs) : DEFAULT_RULES.overs);
+  const maxOversPerBowler = r.maxOversPerBowler ? Math.min(overs, Math.max(1, Math.round(r.maxOversPerBowler))) : null;
+  return {
+    overs,
+    extraRun: r.extraRun ?? true,
+    rebowl: r.rebowl ?? true,
+    freeHit: !!r.freeHit,
+    lastManStands: !!r.lastManStands,
+    oneTipCatch: !!r.oneTipCatch,
+    wall: "none",
+    tipAndRun: false,
+    maxOversPerBowler,
+    ...(hasCommon && r.commonCantBowl ? { commonCantBowl: true } : {}),
+  };
+}
+
+function ruleSummaryText(r: Rules, common: string): string {
+  return [
+    r.extraRun && "Wide +1",
+    r.rebowl && "Re-bowl",
+    r.freeHit && "Free hit",
+    r.lastManStands && "Last man stands",
+    r.oneTipCatch && "One-tip catch",
+    r.maxOversPerBowler && `${r.maxOversPerBowler} overs a bowler`,
+    common.trim() && `${common.trim()} plays both sides${r.commonCantBowl ? ", can't bowl" : ""}`,
+  ].filter(Boolean).join(" · ");
+}
 
 interface Fair { pool: string[]; common: string | null; seed: number; split: FairSplit }
 
@@ -223,24 +161,18 @@ export default function Setup() {
   const fx = cup?.fixtures.find((f) => f.id === fixture?.fixtureId);
   const series = !cup && seriesPlay ? allSeries.find((x) => x.id === seriesPlay) : undefined;
   const last = cup || series ? null : lastSetup;
-  const lastSolo = last && (last.rules.format === "solo" || last.rules.format === "french") ? last : null, lastTeams = lastSolo ? null : last;
-  const [rules, setRules] = useState<Rules>(last ? { ...DEFAULT_RULES, ...last.rules, protectedPlayers: undefined } : DEFAULT_RULES);
-  const mode: Mode = cup || series ? "teams" : modeOf(rules);
-  const solo = mode === "solo" || mode === "french", test = !cup && rules.format === "test";
+  const lastTeams = last && last.rules.format !== "solo" && last.rules.format !== "french" ? last : null;
+  const [rules, setRules] = useState<Rules>(() => (last ? standardRules(last.rules, !!lastTeams?.common?.trim()) : standardRules(DEFAULT_RULES, false)));
   const [a, setA] = useState(lastTeams?.a ?? "Team A"), [b, setB] = useState(lastTeams?.b ?? "Team B");
   const [na, setNa] = useState<string[]>(lastTeams?.na ?? []), [nb, setNb] = useState<string[]>(lastTeams?.nb ?? []);
   const [sa, setSa] = useState(lastTeams?.sa ?? lastTeams?.size ?? 6), [sb, setSb] = useState(lastTeams?.sb ?? lastTeams?.size ?? 6);
   const [common, setCommon] = useState(lastTeams?.common ?? "");
-  const [soloNames, setSoloNames] = useState<string[]>(lastSolo?.na ?? (lastTeams ? [...lastTeams.na, ...lastTeams.nb] : []));
-  const [frenchFirst, setFrenchFirst] = useState<string | null>(null);
-  const [prot, setProt] = useState<string[]>([]);
   const [fair, setFair] = useState<Fair | null>(null);
   const [chaseOn, setChaseOn] = useState(false), [chaseSide, setChaseSide] = useState<Side>(1);
   const [target, setTarget] = useState(""), [down, setDown] = useState(0);
-  const [soloPending, setSoloPending] = useState<Match | null>(null);
   const clear = () => {
-    setA("Team A"); setB("Team B"); setNa([]); setNb([]); setSa(6); setSb(6); setCommon(""); setRules(DEFAULT_RULES);
-    setSoloNames([]); setFrenchFirst(null); setProt([]); setFair(null); setChaseOn(false);
+    setA("Team A"); setB("Team B"); setNa([]); setNb([]); setSa(6); setSb(6); setCommon("");
+    setRules(standardRules(DEFAULT_RULES, false)); setFair(null); setChaseOn(false);
     useStore.setState({ lastSetup: null });
   };
   const [tossWinner, setTossWinner] = useState<Side | null>(null);
@@ -255,14 +187,14 @@ export default function Setup() {
     const ta = teams.find((t) => t.id === fx.a), tb = teams.find((t) => t.id === fx.b);
     if (ta) { setA(ta.name); setNa(ta.players.map((p) => p.name)); }
     if (tb) { setB(tb.name); setNb(tb.players.map((p) => p.name)); }
-    setRules(cup.rules);
+    setRules(standardRules(cup.rules, false));
   }, [cup, fx, teams]);
   useEffect(() => {
     if (!series) return;
     const ta = teams.find((t) => t.id === series.a), tb = teams.find((t) => t.id === series.b);
     if (ta) { setA(ta.name); setNa(ta.players.map((p) => p.name)); }
     if (tb) { setB(tb.name); setNb(tb.players.map((p) => p.name)); }
-    setRules(nextRules(series, matches));
+    setRules(standardRules(nextRules(series, matches), false));
     // Only when the series changes: later edits to the players here are kept.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [series?.id]);
@@ -271,39 +203,27 @@ export default function Setup() {
   // Naming players sets that team's size, so nobody gets "Player 5" padding they didn't ask for.
   useEffect(() => { if (na.length) setSa(na.length); }, [na.length]);
   useEffect(() => { if (nb.length) setSb(nb.length); }, [nb.length]);
-  const taken = new Set((solo ? soloNames : [...na, ...nb, common.trim()]).map((n) => n.toLowerCase()));
+  const taken = new Set([...na, ...nb, common.trim()].map((n) => n.toLowerCase()));
   const pool = playerPool(matches, teams).filter((n) => n.toLowerCase() !== common.trim().toLowerCase());
   const known = pool.filter((n) => !taken.has(n.toLowerCase()));
   const [picking, setPicking] = useState(false);
-  const first = soloNames.find((n) => n === frenchFirst) ?? soloNames[0] ?? null;
   function shuffle(names = [...na, ...nb]) {
     const list = shuffled(names), half = Math.ceil(list.length / 2);
     setNa(list.slice(0, half)); setNb(list.slice(half)); setSa(Math.max(1, half)); setSb(Math.max(1, list.length - half));
   }
   function fairSplit(names: string[], given: string | null, seed: number) {
     track(EV.fair_teams, { reshuffle: flag(seed > 0) });
-    const split = fairTeams(names, ratingsFor(matches, names, test ? "test" : "limited"), { common: given, seed });
+    const split = fairTeams(names, ratingsFor(matches, names, "limited"), { common: given, seed });
     setNa(split.a); setNb(split.b); setSa(Math.max(1, split.a.length)); setSb(Math.max(1, split.b.length));
     if (split.common) setCommon(split.common);
     setFair({ pool: names, common: given, seed, split });
   }
   const fairShown = fair && sameList(na, fair.split.a) && sameList(nb, fair.split.b) ? fair : null;
-  const pick = (id: PresetId) => { track(EV.preset_pick, { id }); setRules(applyPreset(id, rules)); };
 
   const built = useMemo(() => buildTeams(a, b, na, nb, sa, sb, common), [a, b, na, nb, sa, sb, common]);
-  const soloPlayers = useMemo(() => soloNames.map((name) => ({ id: E.uid(), name })), [soloNames]);
-  const matchRules = (teams: Team[]): Rules => {
-    const out = forMatch(cup ? { ...rules, format: undefined } : rules, mode, test), ids = protectIds(teams, prot);
-    if (ids.length && shows("protected", mode, test)) out.protectedPlayers = ids; else delete out.protectedPlayers;
-    return out;
-  };
-  const card = useMemo(() => {
-    const m = draftMatch(rules, mode, test, built.teams, soloPlayers);
-    if (!solo) m.rules = matchRules(built.teams);
-    return E.rulesCard(m);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rules, mode, test, built, soloPlayers, prot]);
-  const chasing = chaseOn && !cup && !series && !test && !solo;
+  const matchRules = (): Rules => standardRules(rules, !!common.trim());
+  const card = useMemo(() => E.rulesCard(E.newMatch(built.teams, standardRules(rules, !!common.trim()))), [rules, built, common]);
+  const chasing = chaseOn && !cup && !series;
   const targetRuns = Number(target) || 0;
   const chaseLine = chasing && targetRuns > 0
     ? `${(chaseSide === 0 ? a : b) || "Team"} need ${targetRuns} to win. ${chaseSide === 0 ? b || "Team B" : a || "Team A"} lost ${down} wicket${down === 1 ? "" : "s"}.` : null;
@@ -319,7 +239,7 @@ export default function Setup() {
   }
   function begin(t: Match["toss"]) {
     const { teams: pair, common: c } = buildTeams(a, b, na, nb, sa, sb, common);
-    const m = E.newMatch(pair, matchRules(pair));
+    const m = E.newMatch(pair, matchRules());
     m.toss = t;
     if (cup && fx) m.cup = { id: cup.id, fixtureId: fx.id };
     if (series) m.series = { id: series.id };
@@ -331,40 +251,25 @@ export default function Setup() {
     const { teams: pair, common: c } = buildTeams(a, b, na, nb, sa, sb, common);
     const ordered: [Team, Team] = chaseSide === 1 ? pair : [pair[1], pair[0]];
     saveTeams(pair, c);
-    setPending(E.startChase(ordered, matchRules(ordered), targetRuns, down));
-  }
-  function beginSolo() {
-    setSoloPending(E.newSoloMatch(soloNames.map((name) => ({ id: E.uid(), name })), soloSettings(rules, "solo")));
+    setPending(E.startChase(ordered, matchRules(), targetRuns, down));
   }
   function launch(m: Match, quick = false) {
-    const preset = quick ? presetIdOf(m.rules, modeOf(m.rules), m.rules.format === "test") : presetIdOf(rules, mode, test);
+    const preset = presetIdOf(m.rules, "teams", false);
     track(EV.match_start, matchStartParams(m, preset, quick));
     add(m); put(m); go("live", m.id);
   }
-  function beginFrench() {
-    const players = soloNames.map((name) => ({ id: E.uid(), name })), batter = players.find((p) => p.name === first) ?? players[0];
-    const m = E.startFrench(players, soloSettings(rules, "french"), batter.id);
-    useStore.setState({ lastSetup: { a: "", b: "", na: soloNames, nb: [], size: soloNames.length, rules: m.rules, common: "" } });
-    launch(m);
-  }
-  /** Placeholder teams and the last match's rules, straight to the first ball. */
+  /** Placeholder teams and the last match's kept rules, straight to the first ball. */
   function quickMatch() {
-    const r = lastSetup ? { ...DEFAULT_RULES, ...lastSetup.rules, protectedPlayers: undefined } : DEFAULT_RULES, qm = modeOf(r);
-    const n = Math.max(2, lastSetup ? (qm === "solo" || qm === "french" ? lastSetup.na.length : Math.max(lastSetup.sa ?? lastSetup.size, lastSetup.sb ?? lastSetup.size)) : 6);
-    if (qm === "solo" || qm === "french") {
-      const players = roster([], n), settings = soloSettings(r, qm);
-      return launch(qm === "french" ? E.startFrench(players, settings) : E.startSolo(players, settings), true);
-    }
+    const r = lastSetup ? standardRules(lastSetup.rules, false) : standardRules(DEFAULT_RULES, false);
+    const n = Math.max(2, lastTeams ? Math.max(lastTeams.sa ?? lastTeams.size, lastTeams.sb ?? lastTeams.size) : 6);
     const pair: [Team, Team] = [{ name: "Team A", players: roster([], n) }, { name: "Team B", players: roster([], n) }];
-    const m = E.newMatch(pair, forMatch(r, qm, r.format === "test"));
-    const [s, ns] = pair[0].players, ids = pair[0].players.map((p) => p.id);
-    launch(E.startInnings(m, s.id, ns.id, pair[1].players[0].id, qm === "pairs" ? { pairs: pairsOf(ids) } : undefined), true);
+    const m = E.newMatch(pair, r);
+    const [s, ns] = pair[0].players;
+    launch(E.startInnings(m, s.id, ns.id, pair[1].players[0].id), true);
   }
 
-  const on = ruleSummary(rules, mode, test, common);
-  const protNames = [...new Set([...na, ...nb, common.trim()].filter(Boolean))];
+  const on = ruleSummaryText(standardRules(rules, !!common.trim()), common);
   const chaseReady = !chasing || targetRuns > 0;
-  const PendingSheet = mode === "pairs" ? PairsStartSheet : OpenersSheet;
 
   return (
     <div className="min-h-screen pb-36">
@@ -376,7 +281,7 @@ export default function Setup() {
             <span className="block text-xs text-mute">Team A vs Team B, Player 1, 2, 3... {lastSetup ? "Your last rules" : "Standard rules"}. Straight to the first ball.</span></span>
           <span className="text-mute" aria-hidden>→</span>
         </button>}
-        {last && <div className="flex items-center justify-between gap-3 rounded-2xl bg-sun-soft px-4 py-2 text-sm text-fg">
+        {lastTeams && <div className="flex items-center justify-between gap-3 rounded-2xl bg-sun-soft px-4 py-2 text-sm text-fg">
           <span>Filled in from your last match</span>
           <button onClick={clear} className="press min-h-10 shrink-0 font-semibold text-sun">Start fresh</button>
         </div>}
@@ -384,12 +289,7 @@ export default function Setup() {
           <p className="font-bold">Match {seriesNo.played + 1}{planned(series) ? ` of ${planned(series)}` : ""}</p>
           <p className="text-fg/80">{seriesNo.text([a, b])}. Teams are filled in from the series. Overs and rules start as last match and can be changed.</p>
         </div>}
-        {!cup && !series && <PresetRow rules={rules} mode={mode} test={test} onPick={pick} />}
-        {!cup && !series && <Segmented<Mode> value={mode} set={(v) => setRules(withMode(rules, v, v === "teams" && test))}
-          items={[{ v: "teams", label: "Teams" }, { v: "pairs", label: "Pairs" }, { v: "solo", label: "Solo" }, { v: "french", label: "French" }]} />}
-        {solo ? <>
-          <SoloPlayers names={soloNames} setNames={setSoloNames} known={known} />
-        </> : <>
+
         <TeamCard label="Team A" name={a} setName={setA} names={na} setNames={setNa} size={sa} setSize={setSa} locked={!!cup} lockName={!!series} other={b} known={known} />
         <div className="flex flex-wrap items-center justify-center gap-3">
           <span className="text-xs font-extrabold tracking-[0.3em] text-mute">VS</span>
@@ -403,44 +303,29 @@ export default function Setup() {
         {!cup && !series && pool.length >= 2 && <button onClick={() => setPicking(true)} className="press min-h-12 w-full rounded-2xl border-2 border-dashed border-sun bg-sun-soft font-semibold text-fg">
           Pick today's players from {pool.length} saved</button>}
         <TeamCard label="Team B" name={b} setName={setB} names={nb} setNames={setNb} size={sb} setSize={setSb} locked={!!cup} lockName={!!series} other={a} known={known} />
-        {mode === "pairs" && <>
-          <PairsCard team={a || "Team A"} names={padded(na, sa)} common={common} setNames={setNa} />
-          <PairsCard team={b || "Team B"} names={padded(nb, sb)} common={common} setNames={setNb} />
-        </>}
-        </>}
 
-        {!cup && mode === "teams" && <Segmented value={test ? "test" : "limited"} set={(v) => setRules(withMode(rules, "teams", v === "test"))}
-          items={[{ v: "limited", label: "Limited overs" }, { v: "test", label: "Test match" }]} />}
-
-        <OversCard key={`${mode}-${test}`} rules={rules} setRules={setRules} mode={mode} test={test}
-          pairsCount={Math.max(1, Math.ceil((Math.max(sa, sb) + (common.trim() ? 1 : 0)) / 2))} />
+        <OversCard rules={rules} setRules={setRules} />
 
         <Card className="!p-0 overflow-hidden">
           <button onClick={() => setShowRules(!showRules)} className="press flex w-full items-center gap-3 px-4 py-4 text-left">
-            <span className="flex-1"><span className="block font-semibold text-fg">Gully rules</span>
+            <span className="flex-1"><span className="block font-semibold text-fg">Match rules</span>
               <span className="block text-xs text-mute">{on || "Standard cricket"}</span></span>
             <span className={cx("text-mute transition-transform", showRules && "rotate-180")}>⌄</span>
           </button>
           {showRules && <div className="border-t border-line">
-            <RulesEditor rules={rules} setRules={setRules} mode={mode} test={test} common={common} setCommon={setCommon}
-              names={protNames} prot={prot} setProt={setProt} />
+            <RulesEditor rules={rules} setRules={setRules} common={common} setCommon={setCommon} />
           </div>}
         </Card>
-        {mode === "solo" && <BattingOrder names={soloNames} setNames={setSoloNames} />}
-        {mode === "french" && <FrenchFirst names={soloNames} first={first} setFirst={setFrenchFirst} />}
-        {!cup && !series && !test && !solo && <ChaseCard on={chaseOn} setOn={setChaseOn} side={chaseSide} setSide={setChaseSide} target={target} setTarget={setTarget}
+
+        {!cup && !series && <ChaseCard on={chaseOn} setOn={setChaseOn} side={chaseSide} setSide={setChaseSide} target={target} setTarget={setTarget}
           down={down} setDown={setDown} a={a} b={b} maxDown={Math.max(0, (chaseSide === 0 ? sb : sa) - 1)} />}
         <RulesCardView lines={card} extra={chaseLine} />
       </main>
 
       <div className="fixed inset-x-0 bottom-0 z-30 mx-auto max-w-[480px] bg-gradient-to-t from-cream from-60% to-transparent px-4 pb-[max(16px,env(safe-area-inset-bottom))] pt-8">
-        {mode === "solo"
-          ? <PrimaryButton disabled={soloNames.length < 2} onClick={beginSolo}>{soloNames.length < 2 ? "Add at least 2 players" : `Start, ${soloNames[0]} bats first`}</PrimaryButton>
-          : mode === "french"
-            ? <PrimaryButton disabled={soloNames.length < 2} onClick={beginFrench}>{soloNames.length < 2 ? "Add at least 2 players" : `Start, ${first} bats first`}</PrimaryButton>
-            : chasing
-              ? <PrimaryButton disabled={!chaseReady} onClick={beginChase}>{chaseReady ? "Agree rules, start the chase →" : "Enter the target"}</PrimaryButton>
-              : <PrimaryButton onClick={() => setTossOpen(true)}>Agree rules, next: toss →</PrimaryButton>}
+        {chasing
+          ? <PrimaryButton disabled={!chaseReady} onClick={beginChase}>{chaseReady ? "Agree rules, start the chase →" : "Enter the target"}</PrimaryButton>
+          : <PrimaryButton onClick={() => setTossOpen(true)}>Agree rules, next: toss →</PrimaryButton>}
       </div>
 
       {tossOpen && (
@@ -478,14 +363,9 @@ export default function Setup() {
       )}
       {picking && <PickPlayers names={[...new Set([...na, ...nb, ...pool])]} chosen={[...na, ...nb]} onClose={() => setPicking(false)}
         onSplit={(list) => { shuffle(list); setPicking(false); }} onFair={(list) => { fairSplit(list, common.trim() || null, 0); setPicking(false); }} />}
-      {soloPending && <SoloTurnSheet match={soloPending} onClose={() => setSoloPending(null)}
+      {pending && <OpenersSheet match={pending} onClose={() => setPending(null)}
         onStart={(m) => {
-          useStore.setState({ lastSetup: { a: "", b: "", na: soloNames, nb: [], size: soloNames.length, rules: m.rules, common: "" } });
-          launch(m);
-        }} />}
-      {pending && <PendingSheet match={pending} onClose={() => setPending(null)}
-        onStart={(m) => {
-          if (!m.cup && !m.series) useStore.setState({ lastSetup: { a, b, na, nb, size: Math.max(sa, sb), sa, sb, rules: forMatch(rules, mode, test), common } });
+          if (!m.cup && !m.series) useStore.setState({ lastSetup: { a, b, na, nb, size: Math.max(sa, sb), sa, sb, rules: matchRules(), common } });
           launch(m);
         }} />}
     </div>

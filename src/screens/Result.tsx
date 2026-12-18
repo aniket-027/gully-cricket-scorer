@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { AdBox } from "../ad";
 import { canScore } from "../device";
 import * as E from "../engine/engine";
 import { useMatch, useStore } from "../store";
@@ -92,7 +91,6 @@ export default function Result() {
         <Rematch m={m} />
         {m.series ? null : m.cup ? <PrimaryButton tone="navy" onClick={() => { useStore.setState({ cupId: m.cup!.id }); go("cup"); }}>Back to the cup</PrimaryButton>
           : rematchShown(m) ? null : <PrimaryButton tone="navy" onClick={() => go("setup")}>Play again, same teams</PrimaryButton>}
-        <div className="pt-6"><AdBox /></div>
       </main>
       {superOver && <OpenersSheet match={m} onClose={() => setSuperOver(false)} onStart={(n) => { put(n); setSuperOver(false); go("live"); }} />}
     </div>
@@ -220,7 +218,6 @@ function SoloResult({ m }: { m: Match }) {
         </div>
         <Rematch m={m} />
         {rematchShown(m) ? null : <PrimaryButton tone="navy" onClick={again}>Play again, same players</PrimaryButton>}
-        <div className="pt-6"><AdBox /></div>
       </main>
     </div>
   );

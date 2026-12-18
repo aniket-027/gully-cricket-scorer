@@ -9,8 +9,7 @@ import { useLivePrefs, type LivePrefs } from "../livePrefs";
 import { say, speakSupported } from "../speak";
 import { Badge, BallChip, Card, ConfirmSheet, cx, Header, LivePill, NotFound, PrimaryButton, Sheet, Toggle } from "../ui";
 import { listen, parse, voiceSupported } from "../voice";
-import { liveSupported, newCode, newLiveKey, newMoveToken, scoreLink, watchLink } from "../live";
-import { canScore, deviceId, movedAway } from "../device";
+import { canScore, deviceId } from "../device";
 import { track } from "../track";
 import { EV } from "../events";
 import { tossLine } from "../toss";
@@ -25,7 +24,6 @@ export default function Live() {
   const [wicketKind, setWicketKind] = useState<WicketKind | null>(null);
   const [edit, setEdit] = useState<number | null>(null);
   const [more, setMore] = useState(false);
-  const [share, setShare] = useState(false);
   const [openers, setOpeners] = useState(false);
   const [turnOpen, setTurnOpen] = useState(false);
   const [pickBowler, setPickBowler] = useState(false);
@@ -205,9 +203,8 @@ export default function Live() {
             {st.penalties > 0 && <> · incl. {st.penalties} penalty</>}
           </p>
           </>}
-          {(badges.length > 0 || m.live || turf) && <div className="mt-2 flex flex-wrap items-center gap-2">
+          {(badges.length > 0 || turf) && <div className="mt-2 flex flex-wrap items-center gap-2">
             {badges.map((b) => <span key={b} className="rounded-full bg-sun px-2.5 py-1 text-[11px] font-extrabold text-ink">{b}</span>)}
-            {m.live && <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-bold"><span className="live-dot text-out">●</span>Sharing live · {m.live}</span>}
             {turf && <TurfChip end={turf} onClick={() => setPanel("turf")} onAlert={onTurfAlert} />}
           </div>}
           {voiceSupported && !locked && (
@@ -322,7 +319,6 @@ export default function Live() {
               <Tool onClick={() => redoBall(m.id)} icon="↷" label="Redo" disabled={!redo.length} />
               {!solo && <Tool onClick={() => put(E.swapStrike(m))} icon="⇄" label="Swap" disabled={!st.nonStriker} />}
               <Tool onClick={() => go("scorecard")} icon="▤" label="Scorecard" />
-              {liveSupported && <Tool onClick={() => setShare(true)} icon="📡" label={m.live ? "Live on" : "Go live"} />}
               <Tool onClick={() => setMore(true)} icon="⋯" label="More" />
             </div>
             {canDeclare && <button onClick={() => setEnding(true)} disabled={waiting}
@@ -371,7 +367,6 @@ export default function Live() {
         ? <FrenchNextSheet match={m} onClose={() => setTurnOpen(false)} onStart={(n) => { put(n); setTurnOpen(false); useStore.setState({ redo: [] }); }} />
         : <SoloTurnSheet match={m} onClose={() => setTurnOpen(false)} onStart={(n) => { put(n); setTurnOpen(false); useStore.setState({ redo: [] }); }} />)}
       {openers && <OpenersSheet match={m} onClose={() => setOpeners(false)} onStart={(n) => { put(n); setOpeners(false); useStore.setState({ redo: [] }); }} />}
-      {share && <ShareSheet match={m} onClose={() => setShare(false)} />}
       {panel === "ot" && <OverthrowSheet value={ot} onClose={() => setPanel(null)} onPick={(n) => { setOt(n); setPanel(null); }} />}
       {panel === "rules" && <RulesSheet match={m} onClose={() => setPanel(null)} onSave={(n) => { put(n); useStore.setState({ redo: [] }); setPanel(null); }} />}
       {panel === "log" && <ChangeLogSheet match={m} onClose={() => setPanel(null)} />}
@@ -423,78 +418,24 @@ function MoreItem({ children, onClick }: { children: string; onClick: () => void
   return <button onClick={onClick} className="press min-h-12 rounded-2xl border-2 border-line bg-panel px-3 text-sm font-semibold text-fg">{children}</button>;
 }
 
-function ShareSheet({ match: m, onClose }: { match: Match; onClose: () => void }) {
-  const { put } = useStore();
-  const [copied, setCopied] = useState(false);
-  const move = (extra: Partial<Match> = {}) => { track(EV.handover_start); put({ ...m, ...extra, scorer: deviceId, handover: newMoveToken() }); onClose(); };
-  const moveButton = (onClick: () => void) => (
-    <button onClick={onClick} className="press min-h-12 w-full rounded-2xl border-2 border-line bg-panel font-semibold text-fg">Move scoring to another phone</button>
-  );
-  if (!m.live) return (
-    <Sheet title="Share this match live" onClose={onClose}>
-      <p className="text-sm text-mute">Anyone with the code or link follows every ball. Keep this app open.</p>
-      <div className="mt-4 grid gap-2">
-        <PrimaryButton onClick={() => void newLiveKey().then((k) => { track(EV.live_share_start); put({ ...m, live: newCode(), ...k }); })}>Start live sharing</PrimaryButton>
-        {moveButton(() => void newLiveKey().then((k) => move({ live: newCode(), ...k })))}
-      </div>
-    </Sheet>
-  );
-  const link = watchLink(m.live, m.liveFp);
-  const msg = `Watch ${matchName(m)} live, ball by ball: ${link}`;
-  return (
-    <Sheet title="You're live" onClose={onClose}>
-      <div className="rounded-3xl bg-key p-4 text-center">
-        <p className="text-sm font-semibold text-mute">Match code</p>
-        <p className="mt-1 text-[44px] font-extrabold tracking-[0.2em] text-sun">{m.live}</p>
-        <p className="mt-1 break-all text-xs text-mute">{link}</p>
-      </div>
-      <div className="mt-4 grid gap-2">
-        <PrimaryButton onClick={() => window.open("https://wa.me/?text=" + encodeURIComponent(msg), "_blank")}>Send link on WhatsApp</PrimaryButton>
-        <button onClick={() => { void navigator.clipboard?.writeText(link).then(() => setCopied(true)); }}
-          className="press min-h-12 w-full rounded-2xl border-2 border-line bg-panel font-semibold text-fg">{copied ? "Copied" : "Copy link"}</button>
-        {m.liveKey && moveButton(() => move())}
-        <button onClick={() => { track(EV.live_share_stop); put({ ...m, live: undefined, liveKey: undefined, liveFp: undefined, scorer: undefined, handover: undefined }); onClose(); }} className="press min-h-12 w-full rounded-2xl font-semibold text-out">Stop sharing</button>
-      </div>
-    </Sheet>
-  );
-}
-
-/** Shown instead of the keypad on a phone that doesn't hold the pen right now. */
+/** Shown instead of the keypad if a synced match is assigned to another device. */
 function Locked({ match: m }: { match: Match }) {
   const { put, go } = useStore();
-  const [copied, setCopied] = useState(false);
   const [takeBack, setTakeBack] = useState(false);
-  const waiting = !!m.handover && !movedAway(m);
-  const link = waiting && m.live && m.liveKey ? scoreLink(m.live, m.liveKey, m.handover!) : "";
-  const text = `Take over scoring ${matchName(m)} on your phone: ${link}`;
   return (
     <Card className="mt-4">
-      {waiting ? (<>
-        <p className="font-bold text-fg">Moving scoring to another phone</p>
-        <p className="mt-1 text-sm text-mute">Scoring pauses here. Send the link to the new scorer only.</p>
-        <p className="mt-3 rounded-2xl bg-sun-soft p-3 text-sm text-fg">Send it only to the new scorer, not to the group. The app opens it once, but the link holds this match's scoring key.</p>
-        <div className="mt-4 grid gap-2">
-          <PrimaryButton onClick={() => window.open("https://wa.me/?text=" + encodeURIComponent(text), "_blank")}>Send on WhatsApp</PrimaryButton>
-          <button onClick={() => { void navigator.clipboard?.writeText(link).then(() => setCopied(true)); }}
-            className="press min-h-12 w-full rounded-2xl border-2 border-line bg-panel font-semibold text-fg">{copied ? "Copied" : "Copy link"}</button>
-          <button onClick={() => put({ ...m, handover: undefined })} className="press min-h-12 w-full rounded-2xl font-semibold text-teal">Cancel, keep scoring here</button>
-        </div>
-      </>) : (<>
-        <p className="font-bold text-fg">Scoring is on another phone</p>
-        <p className="mt-1 text-sm text-mute">This phone follows every ball. To score here again, ask that phone to move scoring back to you.</p>
-        <div className="mt-4 grid gap-2">
-          <PrimaryButton tone="navy" onClick={() => go("scorecard")}>Full scorecard</PrimaryButton>
-          <button onClick={() => setTakeBack(true)} className="press min-h-12 w-full rounded-2xl font-semibold text-mute">Take scoring back</button>
-        </div>
-      </>)}
-      {takeBack && <ConfirmSheet title="Take scoring back?" yes="Score on this phone" onClose={() => setTakeBack(false)}
+      <p className="font-bold text-fg">Scoring is on another phone</p>
+      <p className="mt-1 text-sm text-mute">This device cannot score this match right now. Take scoring back if you want to continue here.</p>
+      <div className="mt-4 grid gap-2">
+        <PrimaryButton tone="navy" onClick={() => go("scorecard")}>Full scorecard</PrimaryButton>
+        <button onClick={() => setTakeBack(true)} className="press min-h-12 w-full rounded-2xl font-semibold text-mute">Take scoring back</button>
+      </div>
+      {takeBack && <ConfirmSheet title="Take scoring back?" yes="Score on this device" onClose={() => setTakeBack(false)}
         onYes={() => { track(EV.take_scoring_back); put({ ...m, scorer: deviceId, handover: undefined }); setTakeBack(false); }}
-        body={<>Only do this if the other phone can't score any more, like a dead battery. That phone will stop scoring.</>} />}
+        body={<>Continue scoring this match on this device.</>} />}
     </Card>
   );
 }
-
-const matchName = (m: Match) => (E.isSolo(m) ? "our gully match" : `${m.teams[0].name} vs ${m.teams[1].name}`);
 
 /** Solo: "Aarav: 18 off 12, out" for a finished turn. */
 function turnLine(m: Match, idx: number) {
