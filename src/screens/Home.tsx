@@ -1,21 +1,17 @@
 import { useRef, useState } from "react";
 import * as E from "../engine/engine";
-import { cleanCode, liveSupported } from "../live";
 import { InstallCard } from "../install";
 import { AccountButton } from "../accountUi";
-import { BackupPromo, HelpSheet } from "../helpUi";
-import { NextGameCard } from "../nextGameUi";
+import { HelpSheet } from "../helpUi";
 import type { Match } from "../engine/types";
 import { useStore } from "../store";
 import { seriesScore } from "../engine/series";
 import { seriesNames, SeriesNext } from "./Series";
-import { AdBox } from "../ad";
-import { tipLink } from "../upi";
 import { track } from "../track";
 import { EV } from "../events";
 import { cardStatus } from "../cardStatus";
 import { matchTotals } from "../stats";
-import { Badge, BottomNav, Card, ConfirmSheet, cx, LivePill, PrimaryButton, Sheet } from "../ui";
+import { Badge, BottomNav, Card, ConfirmSheet, cx, LivePill } from "../ui";
 
 export function MatchCard({ m, onHold }: { m: Match; onHold?: () => void }) {
   const { go } = useStore();
@@ -76,11 +72,8 @@ function LiveRow({ m }: { m: Match }) {
 }
 
 export default function Home() {
-  const { matches, go, watchMatch, series, me, openPlayer, setMe } = useStore();
-  const tip = tipLink(import.meta.env.VITE_TIP_UPI as string | undefined, "Sahil Chalke");
+  const { matches, go, series, me, openPlayer, setMe } = useStore();
   const going = series.filter((s) => { const sc = seriesScore(s, matches); return sc.current || sc.next !== null; }).slice(0, 2);
-  const [ask, setAsk] = useState(false);
-  const [code, setCode] = useState("");
   const [help, setHelp] = useState(false);
   const live = matches.filter((m) => m.status === "live" || m.status === "break");
   const done = matches.filter((m) => m.status === "done").slice(0, 3);
@@ -116,7 +109,6 @@ export default function Home() {
           <span aria-hidden className="relative grid h-9 w-9 place-items-center rounded-full border border-white/45 bg-black/15 text-xl font-bold">+</span>
           <span className="relative text-[18px] font-extrabold">Start new match</span>
         </button>
-        {liveSupported && <button onClick={() => setAsk(true)} className="press min-h-12 w-full rounded-2xl border-2 border-line bg-panel font-semibold text-fg">📡 Watch a live match</button>}
         {live.length > 0 && <h2 className="pt-3 font-bold text-fg">Live now</h2>}
         {live.map((m) => <LiveRow key={m.id} m={m} />)}
         {done.length > 0 && (
@@ -126,7 +118,6 @@ export default function Home() {
           </div>
         )}
         {done.map((m) => <MatchCard key={m.id} m={m} />)}
-        <BackupPromo />
         {!matches.length && (
           <Card className="text-center">
             <p className="text-4xl">🏏</p>
@@ -134,15 +125,14 @@ export default function Home() {
             <p className="text-sm text-mute">Set one up in 30 seconds.</p>
           </Card>
         )}
-        <div className="grid grid-cols-2 gap-2">
-          {([["book", "📖", "Gully Book", "Records and bragging rights"], ["kitty", "💰", "Kitty", "Who paid for the ball"]] as const).map(([s, icon, title, sub]) => (
-            <button key={s} onClick={() => go(s)} className="press rounded-3xl border border-line bg-panel p-4 text-left">
-              <span className="text-2xl">{icon}</span>
-              <span className="mt-2 block font-bold text-fg">{title}</span>
-              <span className="block text-xs text-mute">{sub}</span>
-            </button>
-          ))}
-        </div>
+        <button type="button" onClick={() => go("book")} className="press flex w-full items-center gap-3 rounded-3xl border border-line bg-panel p-4 text-left">
+          <span className="text-2xl" aria-hidden>📖</span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-bold text-fg">Gully Book</span>
+            <span className="block text-xs text-mute">Records, partnerships, matchups and bragging rights</span>
+          </span>
+          <span className="text-mute" aria-hidden>›</span>
+        </button>
         {me && (
           <div className="flex items-center gap-3 rounded-3xl border border-line bg-panel p-3 pl-4">
             <Badge name={me} size={40} />
@@ -151,7 +141,6 @@ export default function Home() {
             <button onClick={() => setMe(null)} aria-label="Not me" className="press min-h-10 px-2 text-mute">✕</button>
           </div>
         )}
-        <NextGameCard />
         {going.map((s) => (
           <Card key={s.id} className="!p-3">
             <button onClick={() => { useStore.setState({ seriesId: s.id }); go("series"); }} className="press mb-2 flex w-full items-center justify-between px-1 text-left text-sm">
@@ -162,23 +151,8 @@ export default function Home() {
           </Card>
         ))}
         <InstallCard />
-        {tip && (
-          <a href={tip} onClick={() => track(EV.tip_open)} className="press block rounded-3xl border border-line bg-panel p-4 text-center text-sm font-semibold text-fg">Enjoying the app? Tip the developer</a>
-        )}
-        <button type="button" onClick={() => setHelp(true)} className="press mx-auto block min-h-11 px-3 text-[13px] font-medium text-mute">Help and feedback</button>
       </main>
-      {ask && (
-        <Sheet title="Watch a live match" onClose={() => setAsk(false)}>
-          <p className="text-sm text-mute">Ask the scorer for the 6-letter code on their screen.</p>
-          <form className="mt-3 grid gap-3" onSubmit={(e) => { e.preventDefault(); if (code.length === 6) { setAsk(false); watchMatch(code); } }}>
-            <input aria-label="Match code" value={code} onChange={(e) => { const c = cleanCode(e.target.value); setCode(c); if (c.length === 6) { setAsk(false); watchMatch(c); } }} placeholder="ABC123" autoFocus autoCapitalize="characters"
-              className="min-h-14 w-full rounded-2xl border-2 border-line bg-panel px-4 text-center text-2xl font-extrabold tracking-[0.3em] text-fg outline-none focus:border-sun" />
-            <PrimaryButton disabled={code.length !== 6}>Watch</PrimaryButton>
-          </form>
-        </Sheet>
-      )}
       {help && <HelpSheet onClose={() => setHelp(false)} />}
-      <AdBox />
       <BottomNav />
     </div>
   );
