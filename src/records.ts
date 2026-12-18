@@ -538,14 +538,9 @@ export function busiestDuel(matches: Match[], fmt: Fmt): [string, string] | null
 export interface MatchupRow { batter: string; bowler: string; runs: number; balls: number; dismissals: number; strikeRate: number }
 export interface SingleMatchupRec { batter: string; bowler: string; runs: number; balls: number; dismissals: number; matchId: string; date: number }
 export interface MatchupRecords { topScorers: MatchupRow[]; topInnings: SingleMatchupRec[]; topDismissals: MatchupRow[] }
+export interface PlayerRivals { nemesis: MatchupRow | null; bunny: MatchupRow | null; favoriteBowler: MatchupRow | null }
 
-/**
- * Batter-vs-bowler records across finished matches in one format:
- * - topScorers: most career runs scored by a batter off a bowler
- * - topInnings: most runs scored by a batter off a bowler in a single innings
- * - topDismissals: most times a bowler dismissed a batter (bowler-credited wickets only)
- */
-export function matchupRecords(matches: Match[], fmt: Fmt, top = 5): MatchupRecords {
+function collectMatchups(matches: Match[], fmt: Fmt): { rows: MatchupRow[]; singleAll: SingleMatchupRec[] } {
   const career = new Map<string, { batter: string; bowler: string; runs: number; balls: number; dismissals: number }>();
   const singleAll: SingleMatchupRec[] = [];
 
@@ -577,6 +572,17 @@ export function matchupRecords(matches: Match[], fmt: Fmt, top = 5): MatchupReco
   }
 
   const rows: MatchupRow[] = [...career.values()].map((r) => ({ ...r, strikeRate: strikeRate(r.runs, r.balls) }));
+  return { rows, singleAll };
+}
+
+/**
+ * Batter-vs-bowler records across finished matches in one format:
+ * - topScorers: most career runs scored by a batter off a bowler
+ * - topInnings: most runs scored by a batter off a bowler in a single innings
+ * - topDismissals: most times a bowler dismissed a batter (bowler-credited wickets only)
+ */
+export function matchupRecords(matches: Match[], fmt: Fmt, top = 5): MatchupRecords {
+  const { rows, singleAll } = collectMatchups(matches, fmt);
   const topScorers = [...rows]
     .filter((r) => r.runs > 0)
     .sort((a, b) => b.runs - a.runs || a.balls - b.balls || a.batter.localeCompare(b.batter))
@@ -589,6 +595,23 @@ export function matchupRecords(matches: Match[], fmt: Fmt, top = 5): MatchupReco
     .sort((a, b) => b.dismissals - a.dismissals || a.runs - b.runs || a.balls - b.balls || a.bowler.localeCompare(b.bowler))
     .slice(0, top);
   return { topScorers, topInnings, topDismissals };
+}
+
+/** One player's nemesis (bowler who got them out most), bunny (batter they dismissed most), and favorite bowler to hit. */
+export function playerRivals(matches: Match[], name: string, fmt: Fmt): PlayerRivals {
+  const key = low(name);
+  if (!key) return { nemesis: null, bunny: null, favoriteBowler: null };
+  const { rows } = collectMatchups(matches, fmt);
+  const nemesis = rows
+    .filter((r) => low(r.batter) === key && r.dismissals > 0)
+    .sort((a, b) => b.dismissals - a.dismissals || a.runs - b.runs || a.balls - b.balls || a.bowler.localeCompare(b.bowler))[0] ?? null;
+  const bunny = rows
+    .filter((r) => low(r.bowler) === key && r.dismissals > 0)
+    .sort((a, b) => b.dismissals - a.dismissals || a.runs - b.runs || a.balls - b.balls || a.batter.localeCompare(b.batter))[0] ?? null;
+  const favoriteBowler = rows
+    .filter((r) => low(r.batter) === key && r.runs > 0)
+    .sort((a, b) => b.runs - a.runs || a.balls - b.balls || a.dismissals - b.dismissals || a.bowler.localeCompare(b.bowler))[0] ?? null;
+  return { nemesis, bunny, favoriteBowler };
 }
 
 // ---------- Partnerships ----------
@@ -615,6 +638,27 @@ export interface PartnershipRecords {
   topPairs: PairTotal[];
 }
 
+export interface PlayerPartnershipRec {
+  partner: string;
+  myRuns: number; partnerRuns: number; extras: number;
+  runs: number; balls: number;
+  wicket: number; unbroken: boolean;
+  team: string; matchId: string; date: number;
+}
+
+export interface PlayerPartnerTotal {
+  partner: string;
+  runs: number; balls: number; stands: number;
+  best: number; bestUnbroken: boolean; bestMatchId: string; bestDate: number;
+}
+
+export interface PlayerPartnerships {
+  highest: PlayerPartnershipRec | null;
+  favorite: PlayerPartnerTotal | null;
+  topStands: PlayerPartnershipRec[];
+  topPartners: PlayerPartnerTotal[];
+}
+
 interface ActiveStand {
   wicket: number; aId: string; bId: string;
   aRuns: number; bRuns: number; extras: number;
@@ -622,8 +666,7 @@ interface ActiveStand {
   end: "out" | "retired" | "unbroken";
 }
 
-/** Single-innings highest stands and all-time batting pair totals. Excludes solo matches, super overs, carried scores, and last-man lone batting. */
-export function partnershipRecords(matches: Match[], fmt: Fmt, top = 5): PartnershipRecords {
+function collectPartnerships(matches: Match[], fmt: Fmt): { allStands: PartnershipRec[]; pairs: Map<string, PairTotal> } {
   const allStands: PartnershipRec[] = [];
   const pairs = new Map<string, PairTotal>();
 
@@ -673,7 +716,12 @@ export function partnershipRecords(matches: Match[], fmt: Fmt, top = 5): Partner
       }
     });
   }
+  return { allStands, pairs };
+}
 
+/** Single-innings highest stands and all-time batting pair totals. Excludes solo matches, super overs, carried scores, and last-man lone batting. */
+export function partnershipRecords(matches: Match[], fmt: Fmt, top = 5): PartnershipRecords {
+  const { allStands, pairs } = collectPartnerships(matches, fmt);
   const topStands = allStands
     .sort((x, y) => y.runs - x.runs || (y.unbroken ? 1 : 0) - (x.unbroken ? 1 : 0) || x.balls - y.balls || x.date - y.date)
     .slice(0, top);
@@ -682,6 +730,133 @@ export function partnershipRecords(matches: Match[], fmt: Fmt, top = 5): Partner
     .sort((x, y) => y.runs - x.runs || x.balls - y.balls || y.best - x.best || x.a.localeCompare(y.a))
     .slice(0, top);
   return { highest: topStands[0] ?? null, topStands, topPairs };
+}
+
+/** One player's highest stands and favorite batting partners, using the exact same rules as Gully Book. */
+export function playerPartnerships(matches: Match[], name: string, fmt: Fmt, top = 5): PlayerPartnerships {
+  const key = low(name);
+  if (!key) return { highest: null, favorite: null, topStands: [], topPartners: [] };
+  const { allStands, pairs } = collectPartnerships(matches, fmt);
+  const topStands: PlayerPartnershipRec[] = allStands
+    .filter((s) => low(s.a) === key || low(s.b) === key)
+    .map((s) => {
+      const isA = low(s.a) === key;
+      return {
+        partner: isA ? s.b : s.a,
+        myRuns: isA ? s.aRuns : s.bRuns,
+        partnerRuns: isA ? s.bRuns : s.aRuns,
+        extras: s.extras, runs: s.runs, balls: s.balls, wicket: s.wicket, unbroken: s.unbroken,
+        team: s.team, matchId: s.matchId, date: s.date,
+      };
+    })
+    .sort((x, y) => y.runs - x.runs || (y.unbroken ? 1 : 0) - (x.unbroken ? 1 : 0) || x.balls - y.balls || x.date - y.date)
+    .slice(0, top);
+  const topPartners: PlayerPartnerTotal[] = [...pairs.values()]
+    .filter((p) => p.runs > 0 && (low(p.a) === key || low(p.b) === key))
+    .map((p) => ({
+      partner: low(p.a) === key ? p.b : p.a,
+      runs: p.runs, balls: p.balls, stands: p.stands,
+      best: p.best, bestUnbroken: p.bestUnbroken, bestMatchId: p.bestMatchId, bestDate: p.bestDate,
+    }))
+    .sort((x, y) => y.runs - x.runs || x.balls - y.balls || y.best - x.best || x.partner.localeCompare(y.partner))
+    .slice(0, top);
+  return { highest: topStands[0] ?? null, favorite: topPartners[0] ?? null, topStands, topPartners };
+}
+
+// ---------- Single-day records ----------
+
+export interface DayBatRec {
+  name: string; day: string; date: number;
+  runs: number; balls: number; matches: number; bestMatchId: string;
+}
+export interface DayBowlRec {
+  name: string; day: string; date: number;
+  wickets: number; conceded: number; legal: number; matches: number; bestMatchId: string;
+}
+export interface DayRecords { topRuns: DayBatRec[]; topWickets: DayBowlRec[] }
+
+const dayKey = (ts: number) => {
+  const d = new Date(ts);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+
+function collectDayRecords(matches: Match[], fmt: Fmt): { bat: DayBatRec[]; bowl: DayBowlRec[] } {
+  const batMap = new Map<string, DayBatRec & { bestR: number; bestB: number; ids: Set<string> }>();
+  const bowlMap = new Map<string, DayBowlRec & { bestW: number; bestC: number; ids: Set<string> }>();
+
+  for (const m of finished(matches, fmt)) {
+    const dk = dayKey(m.createdAt);
+    const mBat = new Map<string, { name: string; runs: number; balls: number }>();
+    const mBowl = new Map<string, { name: string; wickets: number; conceded: number; legal: number }>();
+
+    for (const st of states(m)) {
+      for (const b of st.bat.values()) {
+        const nm = E.playerName(m, b.id);
+        if (!named(nm)) continue;
+        const pk = low(nm);
+        const cur = mBat.get(pk) ?? { name: nm, runs: 0, balls: 0 };
+        cur.runs += b.runs; cur.balls += b.balls;
+        mBat.set(pk, cur);
+      }
+      for (const w of st.bowl.values()) {
+        const nm = E.playerName(m, w.id);
+        if (!named(nm)) continue;
+        const pk = low(nm);
+        const cur = mBowl.get(pk) ?? { name: nm, wickets: 0, conceded: 0, legal: 0 };
+        cur.wickets += w.wickets; cur.conceded += w.runs; cur.legal += w.legal;
+        mBowl.set(pk, cur);
+      }
+    }
+
+    for (const [pk, mb] of mBat) {
+      if (mb.runs <= 0 && mb.balls <= 0) continue;
+      const k = `${dk}|${pk}`;
+      const r = batMap.get(k) ?? { name: mb.name, day: dk, date: m.createdAt, runs: 0, balls: 0, matches: 0, bestMatchId: m.id, bestR: -1, bestB: Infinity, ids: new Set() };
+      r.runs += mb.runs; r.balls += mb.balls; r.ids.add(m.id); r.matches = r.ids.size;
+      if (mb.runs > r.bestR || (mb.runs === r.bestR && mb.balls < r.bestB)) { r.bestR = mb.runs; r.bestB = mb.balls; r.bestMatchId = m.id; }
+      if (m.createdAt < r.date) r.date = m.createdAt;
+      batMap.set(k, r);
+    }
+
+    for (const [pk, mw] of mBowl) {
+      if (mw.wickets <= 0 && mw.legal <= 0) continue;
+      const k = `${dk}|${pk}`;
+      const r = bowlMap.get(k) ?? { name: mw.name, day: dk, date: m.createdAt, wickets: 0, conceded: 0, legal: 0, matches: 0, bestMatchId: m.id, bestW: -1, bestC: Infinity, ids: new Set() };
+      r.wickets += mw.wickets; r.conceded += mw.conceded; r.legal += mw.legal; r.ids.add(m.id); r.matches = r.ids.size;
+      if (mw.wickets > r.bestW || (mw.wickets === r.bestW && mw.conceded < r.bestC)) { r.bestW = mw.wickets; r.bestC = mw.conceded; r.bestMatchId = m.id; }
+      if (m.createdAt < r.date) r.date = m.createdAt;
+      bowlMap.set(k, r);
+    }
+  }
+
+  const bat: DayBatRec[] = [...batMap.values()]
+    .filter((r) => r.runs > 0)
+    .map(({ name, day, date, runs, balls, matches, bestMatchId }) => ({ name, day, date, runs, balls, matches, bestMatchId }))
+    .sort((a, b) => b.runs - a.runs || a.balls - b.balls || a.matches - b.matches || a.date - b.date || a.name.localeCompare(b.name));
+
+  const bowl: DayBowlRec[] = [...bowlMap.values()]
+    .filter((r) => r.wickets > 0)
+    .map(({ name, day, date, wickets, conceded, legal, matches, bestMatchId }) => ({ name, day, date, wickets, conceded, legal, matches, bestMatchId }))
+    .sort((a, b) => b.wickets - a.wickets || a.conceded - b.conceded || a.legal - b.legal || a.matches - b.matches || a.date - b.date || a.name.localeCompare(b.name));
+
+  return { bat, bowl };
+}
+
+/** Most runs and most wickets scored/taken across all finished matches on a single calendar day. */
+export function dayRecords(matches: Match[], fmt: Fmt, top = 5): DayRecords {
+  const { bat, bowl } = collectDayRecords(matches, fmt);
+  return { topRuns: bat.slice(0, top), topWickets: bowl.slice(0, top) };
+}
+
+/** One player's single best day with the bat and with the ball. */
+export function playerBestDay(matches: Match[], name: string, fmt: Fmt): { runs: DayBatRec | null; wickets: DayBowlRec | null } {
+  const key = low(name);
+  if (!key) return { runs: null, wickets: null };
+  const { bat, bowl } = collectDayRecords(matches, fmt);
+  return {
+    runs: bat.find((r) => low(r.name) === key) ?? null,
+    wickets: bowl.find((r) => low(r.name) === key) ?? null,
+  };
 }
 
 // ---------- Team rivalry ----------
