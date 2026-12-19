@@ -8,7 +8,6 @@ import type { Fmt } from "./stats";
 import type { PlayerInfo } from "./playerInfo";
 import { migrate, STORE_VERSION } from "./persist";
 import { extraActions, type ExtraActions } from "./storeExtras";
-import type { NextGame } from "./nextGame";
 import type { PlayerGroup } from "./groups";
 import type { MergeUndo } from "./merge";
 import { track } from "./track";
@@ -19,7 +18,7 @@ import { matchEvents } from "./matchEvents";
 export interface LastSetup { a: string; b: string; na: string[]; nb: string[]; size: number; sa?: number; sb?: number; rules: Rules; common: string }
 export interface PlayerBackEntry { screen: Screen; viewId: string | null; player: string | null; cupId: string | null; seriesId: string | null; scrollY: number }
 
-export type Screen = "home" | "setup" | "live" | "scorecard" | "result" | "stats" | "history" | "cups" | "newcup" | "cup" | "teams" | "player" | "watch" | "join" | "series" | "newseries" | "book";
+export type Screen = "home" | "setup" | "live" | "scorecard" | "result" | "stats" | "history" | "cups" | "newcup" | "cup" | "teams" | "player" | "series" | "newseries" | "book";
 
 /** Never goes backwards, so a phone with a slow clock still wins once it adopts the newer copy. */
 export const stamp = (m: Match, prev?: Match): Match => ({ ...m, editedAt: Math.max(Date.now(), (prev?.editedAt ?? 0) + 1) });
@@ -50,14 +49,6 @@ interface Store extends ExtraActions {
   openPlayer: (name: string) => void;
   backFromPlayer: () => void;
   playFixture: (cupId: string, fixtureId: string) => void;
-  watchCode: string | null;
-  watchKey: string | null;
-  watchMatch: (code: string, key?: string | null) => void;
-  adopt: (m: Match) => void;
-  joinCode: string | null;
-  joinKey: JsonWebKey | null;
-  joinToken: string | null;
-  joinScoring: (code: string, key: JsonWebKey, token: string | null) => void;
   lastSetup: LastSetup | null;
   series: Series[];
   seriesId: string | null;      // series being shown
@@ -70,7 +61,6 @@ interface Store extends ExtraActions {
   fmt: Fmt;                     // stats format shown on the leaderboard and player pages
   cupsTab: "cups" | "series";
   groups: PlayerGroup[];
-  nextGame: NextGame | null;
   lastMerge: MergeUndo | null;   // kept so the last player merge can be undone
 }
 
@@ -162,18 +152,7 @@ export const useStore = create<Store>()(
           const y = prev.scrollY;
           requestAnimationFrame(() => window.scrollTo(0, y));
         },
-        watchCode: null,
-        watchKey: null,
         lastSetup: null,
-        watchMatch: (code, key = null) => { track(EV.watch_live, { via: key ? "link" : "code" }); set({ watchCode: code, watchKey: key, screen: "watch" }); window.scrollTo(0, 0); },
-        adopt: (m) => set({
-          matches: get().matches.some((x) => x.id === m.id) ? get().matches.map((x) => (x.id === m.id ? m : x)) : [m, ...get().matches],
-          redo: get().viewId === m.id ? [] : get().redo,
-        }),
-        joinCode: null,
-        joinKey: null,
-        joinToken: null,
-        joinScoring: (code, key, token) => { set({ joinCode: code, joinKey: key, joinToken: token, screen: "join" }); window.scrollTo(0, 0); },
         series: [],
         seriesId: null,
         seriesPlay: null,
@@ -185,7 +164,6 @@ export const useStore = create<Store>()(
         fmt: "limited",
         cupsTab: "cups",
         groups: [],
-        nextGame: null,
         lastMerge: null,
         ...extraActions(get, (p) => set(p)),
         playFixture: (cupId, fixtureId) => { set({ fixture: { cupId, fixtureId }, seriesPlay: null, screen: "setup", playerStack: [] }); window.scrollTo(0, 0); },
@@ -207,8 +185,8 @@ export const useStore = create<Store>()(
     },
     {
       name: "gully-scorer", version: STORE_VERSION,
-      partialize: (s) => ({ matches: s.matches, screen: s.screen === "watch" || s.screen === "join" ? "home" : s.screen, viewId: s.viewId, teams: s.teams, cups: s.cups, cupId: s.cupId, player: s.player, lastSetup: s.lastSetup,
-        series: s.series, seriesId: s.seriesId, seriesPlay: s.seriesPlay, infos: s.infos, fmt: s.fmt, cupsTab: s.cupsTab, groups: s.groups, me: s.me, nextGame: s.nextGame, lastMerge: s.lastMerge }),
+      partialize: (s) => ({ matches: s.matches, screen: s.screen, viewId: s.viewId, teams: s.teams, cups: s.cups, cupId: s.cupId, player: s.player, lastSetup: s.lastSetup,
+        series: s.series, seriesId: s.seriesId, seriesPlay: s.seriesPlay, infos: s.infos, fmt: s.fmt, cupsTab: s.cupsTab, groups: s.groups, me: s.me, lastMerge: s.lastMerge }),
       migrate: (old) => migrate(old) as never,
     },
   ),

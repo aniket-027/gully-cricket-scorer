@@ -27,10 +27,9 @@ export default function App() {
     const inv = decodeGroup(q.get("group") ?? "");
     if (inv) { useStore.getState().setGroupInvite(inv); useStore.getState().go("teams"); history.replaceState(null, "", import.meta.env.BASE_URL); }
   }, []);
-  const fallback = screen === "watch" || screen === "join";
   return (
     <div className="mx-auto max-w-[480px]">
-      {(screen === "home" || fallback) && <Home />}
+      {screen === "home" && <Home />}
       {screen === "setup" && <Setup />}
       {screen === "live" && <Live />}
       {screen === "scorecard" && <Scorecard />}
