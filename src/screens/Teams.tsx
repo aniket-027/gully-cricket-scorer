@@ -6,10 +6,7 @@ import { track } from "../track";
 import { EV } from "../events";
 import { average, bowlAverage, bowlStrikeRate, economy, playerPool, profile, strikeRate } from "../stats";
 import { infoLine, ROLES, STYLES, type PlayerInfo } from "../playerInfo";
-import { uniqueNames } from "../kitty";
-import { knownNames } from "../kittyView";
 import { mergeReach } from "../merge";
-import { cleanUpi, validUpi } from "../upi";
 import {
   filterMatches, skillCard, skillCardText, TIER_COLOR, yearsPlayed, type SkillCard,
 } from "../playerCard";
@@ -59,14 +56,14 @@ const chip = (on: boolean) => cx("press min-h-11 rounded-full border px-4 text-s
 
 /** Two names that are the same person: pick the one to drop, then the one to keep. */
 function MergeSheet({ onClose }: { onClose: () => void }) {
-  const { matches, teams, kitty, infos, mergePlayers } = useStore();
-  const names = uniqueNames([...playerPool(matches, teams), ...knownNames(teams, matches, kitty)]);
+  const { matches, teams, infos, mergePlayers } = useStore();
+  const names = playerPool(matches, teams);
   const [from, setFrom] = useState<string | null>(null);
   const [into, setInto] = useState<string | null>(null);
   const [q, setQ] = useState("");
   const [ask, setAsk] = useState(false);
   const shown = names.filter((n) => n.toLowerCase().includes(q.trim().toLowerCase()));
-  const reach = from ? mergeReach({ matches, teams, infos, kitty }, from) : null;
+  const reach = from ? mergeReach({ matches, teams, infos }, from) : null;
   const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
   return (<>
     <Sheet title="Merge players" onClose={onClose}
@@ -88,7 +85,7 @@ function MergeSheet({ onClose }: { onClose: () => void }) {
     </Sheet>
     {ask && from && into && reach && (
       <ConfirmSheet title={`Merge ${from} into ${into}?`} yes="Merge"
-        body={`${from} becomes ${into} in ${plural(reach.matches, "match", "matches")} and ${plural(reach.teams, "team", "teams")}${reach.kitty > 0 ? `, plus ${plural(reach.kitty, "kitty entry", "kitty entries")}` : ""}. Their player details are combined. You can undo this merge.`}
+        body={`${from} becomes ${into} in ${plural(reach.matches, "match", "matches")} and ${plural(reach.teams, "team", "teams")}. Their player details are combined. You can undo this merge.`}
         onYes={() => { track(EV.merge_players); mergePlayers(from, into); onClose(); }} onClose={() => setAsk(false)} />
     )}
   </>);
@@ -153,14 +150,12 @@ function Choice<T extends string>({ items, value, set }: { items: readonly (read
 function InfoEditor({ name, info, onClose }: { name: string; info: PlayerInfo; onClose: () => void }) {
   const { setInfo } = useStore();
   const [i, setI] = useState(info);
-  const [upi, setUpi] = useState(info.upi ?? "");
   const put = (patch: Partial<PlayerInfo>) => setI({ ...i, ...patch });
   const label = (t: string) => <p className="mb-2 mt-4 text-sm font-semibold text-teal first:mt-0">{t}</p>;
-  const upiOk = !upi.trim() || validUpi(upi);
-  const save = () => { track(EV.player_details_save); setInfo(name, { ...i, upi: upi.trim() ? cleanUpi(upi) : undefined }); onClose(); };
+  const save = () => { track(EV.player_details_save); setInfo(name, i); onClose(); };
   return (
     <Sheet title={`About ${name}`} onClose={onClose}
-      footer={<PrimaryButton disabled={!upiOk} onClick={save}>Save</PrimaryButton>}>
+      footer={<PrimaryButton onClick={save}>Save</PrimaryButton>}>
       {label("Photo")}
       <div className="flex items-center gap-3">
         {validPhoto(i.photo) ? <img src={i.photo} alt="" className="h-16 w-16 rounded-full object-cover ring-1 ring-white/10" /> : <Badge name={name} size={64} />}
@@ -180,10 +175,6 @@ function InfoEditor({ name, info, onClose }: { name: string; info: PlayerInfo; o
         {label("Kind (optional)")}
         <Choice items={STYLES[i.bowl].map((x) => [x, x] as const)} value={i.style} set={(style) => put({ style })} />
       </>}
-      {label("UPI ID (optional)")}
-      <input aria-label="UPI ID" value={upi} onChange={(e) => setUpi(e.target.value)} placeholder="name@okaxis" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={60}
-        className="min-h-12 w-full rounded-2xl border-2 border-line bg-panel px-4 text-fg outline-none focus:border-sun" />
-      <p className={cx("mt-1.5 text-xs", upiOk ? "text-mute" : "text-out")}>{upiOk ? "Add a UPI ID to show a QR." : "A UPI ID looks like name@bank."}</p>
     </Sheet>
   );
 }
