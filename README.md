@@ -1,29 +1,22 @@
-# Gully Cricket Scorer (Personal Fork)
+# Gully Cricket Scorer
 
-A standalone, independently maintained fork of **Gully Cricket Scorer** by **Sahil Chalke** (`Sahilll15/gully-cricket-scorer`), for my friend group's match archive and stats.
+A lightweight, offline-first cricket scoring app and stats archive built with React, TypeScript, Tailwind CSS, and Vite.
 
-> **Credit to the original creator**  
-> All core features—the ball-by-ball event engine, voice scoring, gully rules, scorecards, charts, cups, series framework, Gully Book layout, and UI—were built by **Sahil Chalke** (`@chalkesahil.ai`).  
-> Original project links (recorded when forked; availability may vary):  
-> - Repository: `github.com/Sahilll15/gully-cricket-scorer`  
-> - Live app: `ai.sahilchalke.com/score/`
+> **Attribution**  
+> Forked from **Gully Cricket Scorer** by **Sahil Chalke** (`Sahilll15/gully-cricket-scorer`), which provided the core ball-by-ball scoring engine, gully rules, scorecards, charts, cups, series framework, and UI.
 
-## Changes Made in This Fork
+## What's Included
 
-All modifications below were made independently in this fork and are not part of Sahil Chalke's original release:
+- **Live Scoring:** Ball-by-ball scoring with extras, run-outs, retirements, overthrows, penalty runs, wagon wheel, undo/redo, and ball-by-ball editing.
+- **Scorecards & Charts:** Full batting/bowling tables, extras breakdown, fall of wickets, partnerships, worm/Manhattan charts, MVP, and WhatsApp sharing.
+- **Series & Cups:** Track head-to-head series and multi-team tournaments with standings, Net Run Rate, and awards.
+- **Gully Book:** Reorganized into four focused tabs — **Fame**, **Shame**, **Rivals**, and **Milestones** — covering career leaderboards (`Rating`, `Runs`, `Wickets`, `Sixes`, `POTM`, `POTS`), individual/team/series records, partnerships, batter-vs-bowler matchups, and interactive head-to-head comparisons.
+- **Teams & Player Profiles:** Saved squads, player groups, duplicate player merging (with undo), career stats, skill cards, and photo support.
+- **Offline Archive & GitHub Pages Hosting:** Automatically deploys via `.github/workflows/deploy.yml` and loads `public/backup.json` whenever a newer `savedAt` timestamp is published, so everyone can view updated stats with zero login or backend.
 
-### Hosting & Shared Data
-- **GitHub Pages Deployment:** Added `.github/workflows/deploy.yml` and updated the `base` path in `vite.config.ts` to build and deploy automatically on each push.
-- **Shared Static Archive (`public/backup.json`):** Added an auto-load script in `src/store.ts` that fetches `public/backup.json` on load and updates the app whenever a newer `savedAt` timestamp is found, allowing friends to view updated stats without a cloud database.
-- **Weekly Workflow:** Matches are scored locally in the app, exported as a backup file, and committed as `public/backup.json`.
+## Cleanup in This Fork
 
-### Additional Stats & Records
-- **Series Awards & Leaderboards:** Updated series leaders (including Safe hands counting catches, run-outs, and stumpings), added **POTM** and **POTS** pills to the Gully Book leaderboard, added a **Series** records section for ended series (*Most runs in a series* and *Highest-scoring series*), and expanded **Fastest to career milestones** with auto-scaling **Runs** and **Wickets** toggles.
-- **Partnership Records (`src/records.ts`, `src/screens/book/book.ts`, `src/screens/Book.tsx`):** Added a **Partnerships** section in **Gully Book → Hall of fame** showing the highest single stand (with batter run splits and extras), most career pair runs, and expandable top-5 lists for both single stands and career pairs.
-- **Batter-vs-Bowler Matchup Records (`src/records.ts`, `src/screens/book/book.ts`, `src/screens/Book.tsx`):** Added a **Matchup records** section in **Gully Book → Rivals** tracking most career runs off a bowler, highest single-innings runs off a bowler, and most bowler-credited dismissals against a batter, with expandable top-5 lists linked directly into Head-to-head.
-
-### Repository Cleanup
-- **Removed Unused Outer Files:** Deleted files and folders not needed for the static web build (`mobile/`, `supabase/`, `design-plans/`, `TEST_CASES.md`, and `.env.example`). Inactive source modules inside `src/` that remain imported by core screens (login, cloud sync, global stats, ads, and analytics) are left intact so builds pass without modifying core screens.
+- Removed unused backend/account sync, Kitty/UPI, live Watch/Join, voice scoring, spoken commentary, install/help banners, analytics tracking, and test suites to keep the repository lean for static web hosting.
 
 ## License
 
