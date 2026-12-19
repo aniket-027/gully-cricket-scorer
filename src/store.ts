@@ -7,8 +7,6 @@ import type { Series } from "./engine/series";
 import type { Fmt } from "./stats";
 import type { PlayerInfo } from "./playerInfo";
 import { migrate, STORE_VERSION } from "./persist";
-import { emptyKitty, type Kitty } from "./kitty";
-import { kittyActions, type KittyActions } from "./kittyView";
 import { extraActions, type ExtraActions } from "./storeExtras";
 import type { NextGame } from "./nextGame";
 import type { PlayerGroup } from "./groups";
@@ -21,12 +19,12 @@ import { matchEvents } from "./matchEvents";
 export interface LastSetup { a: string; b: string; na: string[]; nb: string[]; size: number; sa?: number; sb?: number; rules: Rules; common: string }
 export interface PlayerBackEntry { screen: Screen; viewId: string | null; player: string | null; cupId: string | null; seriesId: string | null; scrollY: number }
 
-export type Screen = "home" | "setup" | "live" | "scorecard" | "result" | "stats" | "history" | "cups" | "newcup" | "cup" | "teams" | "player" | "watch" | "join" | "series" | "newseries" | "book" | "kitty";
+export type Screen = "home" | "setup" | "live" | "scorecard" | "result" | "stats" | "history" | "cups" | "newcup" | "cup" | "teams" | "player" | "watch" | "join" | "series" | "newseries" | "book";
 
 /** Never goes backwards, so a phone with a slow clock still wins once it adopts the newer copy. */
 export const stamp = (m: Match, prev?: Match): Match => ({ ...m, editedAt: Math.max(Date.now(), (prev?.editedAt ?? 0) + 1) });
 
-interface Store extends KittyActions, ExtraActions {
+interface Store extends ExtraActions {
   matches: Match[];
   screen: Screen;
   viewId: string | null;     // match being shown
@@ -71,7 +69,6 @@ interface Store extends KittyActions, ExtraActions {
   setInfo: (name: string, info: PlayerInfo) => void;
   fmt: Fmt;                     // stats format shown on the leaderboard and player pages
   cupsTab: "cups" | "series";
-  kitty: Kitty;
   groups: PlayerGroup[];
   nextGame: NextGame | null;
   lastMerge: MergeUndo | null;   // kept so the last player merge can be undone
@@ -187,8 +184,6 @@ export const useStore = create<Store>()(
         setInfo: (name, info) => set({ infos: { ...get().infos, [name.trim().toLowerCase()]: info } }),
         fmt: "limited",
         cupsTab: "cups",
-        kitty: emptyKitty(),
-        ...kittyActions(get, (p) => set(p)),
         groups: [],
         nextGame: null,
         lastMerge: null,
@@ -213,7 +208,7 @@ export const useStore = create<Store>()(
     {
       name: "gully-scorer", version: STORE_VERSION,
       partialize: (s) => ({ matches: s.matches, screen: s.screen === "watch" || s.screen === "join" ? "home" : s.screen, viewId: s.viewId, teams: s.teams, cups: s.cups, cupId: s.cupId, player: s.player, lastSetup: s.lastSetup,
-        series: s.series, seriesId: s.seriesId, seriesPlay: s.seriesPlay, infos: s.infos, fmt: s.fmt, cupsTab: s.cupsTab, groups: s.groups, me: s.me, kitty: s.kitty, nextGame: s.nextGame, lastMerge: s.lastMerge }),
+        series: s.series, seriesId: s.seriesId, seriesPlay: s.seriesPlay, infos: s.infos, fmt: s.fmt, cupsTab: s.cupsTab, groups: s.groups, me: s.me, nextGame: s.nextGame, lastMerge: s.lastMerge }),
       migrate: (old) => migrate(old) as never,
     },
   ),
@@ -239,7 +234,6 @@ export const useMatch = () => {
       series: data.series ?? [],
       infos: data.infos ?? {},
       groups: data.groups ?? [],
-      kitty: data.kitty ?? emptyKitty(),
     });
     localStorage.setItem("gully-backup-savedAt", savedAt);
   } catch {

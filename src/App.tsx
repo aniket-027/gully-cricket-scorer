@@ -1,6 +1,5 @@
 import { useEffect, useRef } from "react";
 import { useStore } from "./store";
-import { startAccountSync } from "./account";
 import { track } from "./track";
 import Home from "./screens/Home";
 import Setup from "./screens/Setup";
@@ -18,7 +17,6 @@ import { InviteSheet } from "./groupsUi";
 export default function App() {
   const screen = useStore((s) => s.screen);
   const loaded = useRef(false);
-  useEffect(() => startAccountSync(), []);
   // The first view is already counted by gtag's own page_view on load.
   useEffect(() => {
     if (loaded.current) track("page_view", { page_title: `Scorer: ${screen}`, page_location: `${location.origin}${import.meta.env.BASE_URL}${screen}` });
@@ -29,7 +27,7 @@ export default function App() {
     const inv = decodeGroup(q.get("group") ?? "");
     if (inv) { useStore.getState().setGroupInvite(inv); useStore.getState().go("teams"); history.replaceState(null, "", import.meta.env.BASE_URL); }
   }, []);
-  const fallback = screen === "kitty" || screen === "watch" || screen === "join";
+  const fallback = screen === "watch" || screen === "join";
   return (
     <div className="mx-auto max-w-[480px]">
       {(screen === "home" || fallback) && <Home />}

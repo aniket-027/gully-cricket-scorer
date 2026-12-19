@@ -2,14 +2,14 @@ import type { Match } from "./engine/types";
 import type { SavedTeam, Tournament } from "./engine/tournament";
 import type { Series } from "./engine/series";
 import type { PlayerInfo } from "./playerInfo";
-import { emptyKitty, type Kitty, type KittyBackup } from "./kitty";
+import type { Backup } from "./backup";
 import { mergePlayers, undoMerge, type MergeUndo } from "./merge";
 import type { NextGame } from "./nextGame";
 import { cleanInfos } from "./photo";
 import { importInvite, newGroup, putIn, type GroupInvite, type PlayerGroup } from "./groups";
 
 interface Slice {
-  matches: Match[]; teams: SavedTeam[]; cups: Tournament[]; series: Series[]; infos: Record<string, PlayerInfo>; kitty: Kitty; groups: PlayerGroup[]; groupInvite: GroupInvite | null; me: string | null;
+  matches: Match[]; teams: SavedTeam[]; cups: Tournament[]; series: Series[]; infos: Record<string, PlayerInfo>; groups: PlayerGroup[]; groupInvite: GroupInvite | null; me: string | null;
   player: string | null; nextGame: NextGame | null; lastMerge: MergeUndo | null;
 }
 
@@ -17,8 +17,8 @@ export interface ExtraActions {
   setNextGame: (g: NextGame | null) => void;
   mergePlayers: (from: string, into: string) => void;
   undoMerge: () => void;
-  restoreBackup: (b: KittyBackup) => void;
-  snapshot: () => KittyBackup;
+  restoreBackup: (b: Backup) => void;
+  snapshot: () => Backup;
   groupInvite: GroupInvite | null;
   setGroupInvite: (g: GroupInvite | null) => void;
   saveGroup: (name: string, names?: string[]) => PlayerGroup;
@@ -29,7 +29,7 @@ export interface ExtraActions {
   importGroup: (inv: GroupInvite) => { group: PlayerGroup; added: number };
 }
 
-/** Next game, player merge and file restore; both stores spread this in so the web and the app behave the same. */
+/** Next game, player merge and file restore. */
 export function extraActions(get: () => Slice, set: (p: Partial<Slice>) => void): ExtraActions {
   const low = (n: string | null) => n?.trim().toLowerCase();
   return {
@@ -51,7 +51,7 @@ export function extraActions(get: () => Slice, set: (p: Partial<Slice>) => void)
       if (!u) return;
       set({ ...undoMerge(s, u), lastMerge: null });
     },
-    restoreBackup: (b) => set({ matches: b.matches, teams: b.teams, cups: b.cups, series: b.series ?? [], infos: cleanInfos(b.infos), groups: b.groups ?? [], kitty: b.kitty ?? emptyKitty() }),
-    snapshot: () => { const s = get(); return { v: 1, matches: s.matches, teams: s.teams, cups: s.cups, series: s.series, infos: s.infos, groups: s.groups, kitty: s.kitty }; },
+    restoreBackup: (b) => set({ matches: b.matches, teams: b.teams, cups: b.cups, series: b.series ?? [], infos: cleanInfos(b.infos), groups: b.groups ?? [] }),
+    snapshot: () => { const s = get(); return { v: 1, matches: s.matches, teams: s.teams, cups: s.cups, series: s.series, infos: s.infos, groups: s.groups }; },
   };
 }

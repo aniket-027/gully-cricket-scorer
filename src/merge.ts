@@ -1,13 +1,9 @@
 import type { Match, Player } from "./engine/types";
 import type { SavedTeam } from "./engine/tournament";
 import type { PlayerInfo } from "./playerInfo";
-import { uniqueNames, type BallDebt, type Expense, type Kitty, type Settlement, type Stake } from "./kitty";
 
 /** Everything that holds a player's name. Cups and series only hold team ids. */
-export interface Roster { matches: Match[]; teams: SavedTeam[]; infos: Record<string, PlayerInfo>; kitty: Kitty }
-
-type KittyFields = Partial<Pick<Expense, "paidBy" | "split" | "custom">> & Partial<Pick<Settlement, "from" | "to">>
-  & Partial<Pick<BallDebt, "player">> & Partial<Pick<Stake, "losers">>;
+export interface Roster { matches: Match[]; teams: SavedTeam[]; infos: Record<string, PlayerInfo> }
 
 /** The reverse of one merge: the old value of every name it changed, so undo can put each one back. */
 export interface MergeUndo {
@@ -18,7 +14,6 @@ export interface MergeUndo {
   teamNames: { teamId: string; playerId: string; name: string }[];
   teamDropped: { teamId: string; index: number; player: Player }[];
   infos: { from?: PlayerInfo; into?: PlayerInfo };   // empty when `from` had no details
-  kitty: { list: keyof Kitty; id: string; was: KittyFields }[];
 }
 
 const key = (n: string) => n.trim().toLowerCase();
@@ -27,7 +22,7 @@ const key = (n: string) => n.trim().toLowerCase();
 export function mergePlayers(r: Roster, from: string, into: string, now = Date.now()): { roster: Roster; undo: MergeUndo } {
   const f = key(from), name = into.trim();
   const is = (n: string) => key(n) === f;
-  const undo: MergeUndo = { from: from.trim(), into: name, at: now, matchNames: [], teamNames: [], teamDropped: [], infos: {}, kitty: [] };
+  const undo: MergeUndo = { from: from.trim(), into: name, at: now, matchNames: [], teamNames: [], teamDropped: [], infos: {} };
   if (!f || !name || f === key(name)) return { roster: r, undo };
 
   const matches = r.matches.map((m) => {
@@ -64,32 +59,7 @@ export function mergePlayers(r: Roster, from: string, into: string, now = Date.n
     delete infos[f];
   }
 
-  const rn = (n: string) => (is(n) ? name : n);
-  const touch = <T extends { id: string }>(list: keyof Kitty, xs: T[], change: (x: T) => [T, KittyFields] | null) =>
-    xs.map((x) => {
-      const hit = change(x);
-      if (!hit) return x;
-      undo.kitty.push({ list, id: x.id, was: hit[1] });
-      return hit[0];
-    });
-  const expenses = touch("expenses", r.kitty.expenses, (e) => {
-    const custom = e.custom && Object.keys(e.custom).some(is);
-    if (!is(e.paidBy) && !e.split.some(is) && !custom) return null;
-    const next: Expense = { ...e, paidBy: rn(e.paidBy), split: uniqueNames(e.split.map(rn)), editedAt: now };
-    if (e.custom) {
-      const c: Record<string, number> = {};
-      for (const [n, a] of Object.entries(e.custom)) c[rn(n)] = (c[rn(n)] ?? 0) + a;
-      next.custom = c;
-    }
-    return [next, { paidBy: e.paidBy, split: e.split, ...(e.custom ? { custom: e.custom } : {}) }];
-  });
-  const settlements = touch("settlements", r.kitty.settlements, (s) =>
-    is(s.from) || is(s.to) ? [{ ...s, from: rn(s.from), to: rn(s.to), editedAt: now }, { from: s.from, to: s.to }] : null);
-  const debts = touch("debts", r.kitty.debts, (d) => (is(d.player) ? [{ ...d, player: name, editedAt: now }, { player: d.player }] : null));
-  const stakes = touch("stakes", r.kitty.stakes, (s) =>
-    s.losers?.some(is) ? [{ ...s, losers: uniqueNames(s.losers.map(rn)), editedAt: now }, { losers: s.losers }] : null);
-
-  return { roster: { matches, teams, infos, kitty: { expenses, settlements, debts, stakes } }, undo };
+  return { roster: { matches, teams, infos }, undo };
 }
 
 /** Puts back every name the merge changed. Anything added since the merge is left as it is. */
@@ -120,26 +90,14 @@ export function undoMerge(r: Roster, u: MergeUndo, now = Date.now()): Roster {
     else delete infos[i];
   }
 
-  const back = <T extends { id: string }>(list: keyof Kitty, xs: T[]) => xs.map((x) => {
-    const w = u.kitty.find((k) => k.list === list && k.id === x.id);
-    return w ? { ...x, ...w.was, editedAt: now } : x;
-  });
-  const k = r.kitty;
-  return {
-    matches, teams, infos,
-    kitty: { expenses: back("expenses", k.expenses), settlements: back("settlements", k.settlements), debts: back("debts", k.debts), stakes: back("stakes", k.stakes) },
-  };
+  return { matches, teams, infos };
 }
 
 /** How many places a merge would touch, for the confirm sheet. */
-export function mergeReach(r: Roster, from: string): { matches: number; teams: number; kitty: number } {
+export function mergeReach(r: Roster, from: string): { matches: number; teams: number } {
   const f = key(from), is = (n: string) => key(n) === f;
-  const k = r.kitty;
   return {
     matches: r.matches.filter((m) => m.teams.some((t) => t.players.some((p) => is(p.name)))).length,
     teams: r.teams.filter((t) => t.players.some((p) => is(p.name))).length,
-    kitty: k.expenses.filter((e) => is(e.paidBy) || e.split.some(is) || Object.keys(e.custom ?? {}).some(is)).length
-      + k.settlements.filter((s) => is(s.from) || is(s.to)).length + k.debts.filter((d) => is(d.player)).length
-      + k.stakes.filter((s) => s.losers?.some(is)).length,
   };
 }
