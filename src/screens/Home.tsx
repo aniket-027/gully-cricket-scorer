@@ -1,8 +1,6 @@
 import { useRef, useState } from "react";
 import * as E from "../engine/engine";
-import { InstallCard } from "../install";
 import { AccountButton } from "../accountUi";
-import { HelpSheet } from "../helpUi";
 import type { Match } from "../engine/types";
 import { useStore } from "../store";
 import { seriesScore } from "../engine/series";
@@ -74,7 +72,6 @@ function LiveRow({ m }: { m: Match }) {
 export default function Home() {
   const { matches, go, series, me, openPlayer, setMe } = useStore();
   const going = series.filter((s) => { const sc = seriesScore(s, matches); return sc.current || sc.next !== null; }).slice(0, 2);
-  const [help, setHelp] = useState(false);
   const live = matches.filter((m) => m.status === "live" || m.status === "break");
   const done = matches.filter((m) => m.status === "done").slice(0, 3);
   const sums = matchTotals(matches);
@@ -85,7 +82,6 @@ export default function Home() {
       <header className="header-glow rounded-b-[36px] border-b border-line px-5 pb-6 pt-[max(22px,env(safe-area-inset-top))]">
         <div className="flex items-center justify-between"><p className="text-sm font-semibold text-sun">GULLY SCORER</p>
           <div className="flex items-center gap-2">
-            <button type="button" onClick={() => setHelp(true)} aria-label="Help" className="press grid h-10 w-10 place-items-center rounded-full border border-line bg-key text-sm font-bold text-fg">?</button>
             <AccountButton />
           </div>
         </div>
@@ -150,9 +146,7 @@ export default function Home() {
             <SeriesNext s={s} matches={matches} />
           </Card>
         ))}
-        <InstallCard />
       </main>
-      {help && <HelpSheet onClose={() => setHelp(false)} />}
       <BottomNav />
     </div>
   );

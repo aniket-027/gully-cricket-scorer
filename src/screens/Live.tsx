@@ -6,9 +6,7 @@ import { BowlerSheet, EditBallSheet, FrenchNextSheet, OpenersSheet, OversSheet, 
 import { AddPlayerSheet, BallLostSheet, ChangeLogSheet, Chip, DidRunSheet, OverthrowSheet, PairsStrip, PenaltySheet, PlayerLeftSheet, RulesSheet, TurfChip, TurfSheet, WagonSheet } from "../liveSheets";
 import * as K from "../liveKit";
 import { useLivePrefs, type LivePrefs } from "../livePrefs";
-import { say, speakSupported } from "../speak";
 import { Badge, BallChip, Card, ConfirmSheet, cx, Header, LivePill, NotFound, PrimaryButton, Sheet, Toggle } from "../ui";
-import { listen, parse, voiceSupported } from "../voice";
 import { canScore, deviceId } from "../device";
 import { track } from "../track";
 import { EV } from "../events";
@@ -42,13 +40,8 @@ export default function Live() {
   const [wagon, setWagon] = useState<{ idx: number; evIdx: number } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [flash, setFlash] = useState<{ text: string; tone: string; key: number } | null>(null);
-  const [mic, setMic] = useState(false);
-  const [heard, setHeard] = useState("");
-  const stopRef = useRef<() => void>(() => {});
   const latest = useRef(m);
   latest.current = m;
-  const micOn = useRef(mic);
-  micOn.current = mic;
   const prefs = useLivePrefs((s) => (m ? s.prefs[m.id] : undefined)) ?? NO_PREFS;
   const setPrefs = useLivePrefs((s) => s.setPrefs);
 
@@ -63,8 +56,6 @@ export default function Live() {
   }, [overDone]);
   const waiting = overDone && !bowlerDue;
   const locked = !!m && !canScore(m);
-  useEffect(() => () => stopRef.current(), []);
-  useEffect(() => { if (locked && mic) { stopRef.current(); setMic(false); } }, [locked, mic]);
   if (!m || !m.innings.length) return <NotFound what="match" />;
 
   const idx = m.innings.length - 1, inn = m.innings[idx], st = E.replay(m, idx);
@@ -83,12 +74,10 @@ export default function Live() {
     else buzz(15);
   }
   const clearMods = () => { setArmed(null); setTouched(false); setMissed(false); setWall(null); setOt(0); };
-  // After any ball: what the rules did, the spoken line, and the wagon wheel tap.
+  // After any ball: what the rules did and the wagon wheel tap.
   function afterBall(before: Match, after: Match, input: BallInput) {
-    // Voice scoring holds an old closure, so read the live values; speech would also be heard as a score.
     const now = useLivePrefs.getState().prefs[before.id] ?? NO_PREFS, i = before.innings.length - 1;
     setNotice(K.ballNotice(before, after, input));
-    if (now.speak && !micOn.current) say(K.commentary(before, after, input));
     if (now.wagon && K.wantsZone(input) && after.status !== "done" && after.innings[i]) setWagon({ idx: i, evIdx: after.innings[i].events.length - 1 });
   }
   function commit(input: BallInput) {
@@ -117,24 +106,6 @@ export default function Live() {
     if (id && (E.replay(before, i).bat.get(id)?.runs ?? 0) < (after.rules.retireAt ?? 0)) { setRetireFor(id); setRetireOpen(true); }
   }
   const closeRetire = () => { setRetireOpen(false); setRetireFor(null); };
-
-  function toggleMic() {
-    if (mic) { track(EV.voice_off); stopRef.current(); setMic(false); setHeard(""); return; }
-    track(EV.voice_on);
-    stopRef.current = listen((said) => {
-      const cur = latest.current, cmd = parse(said);
-      track(EV.voice_command, { understood: cmd ? 1 : 0, kind: cmd?.kind ?? "none" });
-      setHeard(cmd ? `Heard "${said}"` : `Heard "${said}", not a score`);
-      if (!cmd || !cur || cur.status !== "live") return;
-      if (cmd.kind === "undo") useStore.getState().undo(cur.id);
-      else if (cmd.kind === "out") setWicket(cmd.extra ?? null);
-      else if (!E.needsBowler(cur, cur.innings.length - 1)) {
-        const after = E.addBall(cur, cmd.input);
-        useStore.getState().ball(cur.id, cmd.input); show(cmd.input, cur, after); retireCheck(cur, after); afterBall(cur, after, cmd.input);
-      }
-    }, () => { setMic(false); setHeard("Mic is blocked. Allow it in your browser settings."); });
-    setMic(true);
-  }
 
   const name = (id: string | null) => E.playerName(m, id);
   const bat = (id: string | null) => (id ? st.bat.get(id) : undefined);
@@ -173,7 +144,7 @@ export default function Live() {
             <Badge name={name(inn.striker)} size={28} /><span className="truncate">{name(inn.striker)} {m.status === "live" ? "batting" : "· turn over"}{rounds > 1 && !french ? ` · Round ${round} of ${rounds}` : ""}</span>
             {st.freeHit && m.status === "live" && <span className="ml-auto rounded-full bg-sun px-2.5 py-0.5 text-[11px] font-extrabold text-ink">FREE HIT</span>}
           </div>
-          <p className={cx("mt-2 flex items-baseline gap-2", voiceSupported && "pr-[68px]")}>
+          <p className="mt-2 flex items-baseline gap-2">
             <span key={st.runs} className="roll text-[52px] min-[360px]:text-[64px] font-extrabold leading-none tracking-tight tabular-nums">{st.runs}</span>
             <span className="text-xl font-semibold text-white/85 tabular-nums">off {me?.balls ?? 0}</span>
           </p>
@@ -188,7 +159,7 @@ export default function Live() {
             <Badge name={batTeam.name} size={28} kind="team" /><span className="truncate">{batTeam.name} · {label}</span>
             {st.freeHit && m.status === "live" && <span className="ml-auto rounded-full bg-sun px-2.5 py-0.5 text-[11px] font-extrabold text-ink">FREE HIT</span>}
           </div>
-          <p className={cx("mt-2 flex items-baseline gap-2", voiceSupported && "pr-[68px]")}>
+          <p className="mt-2 flex items-baseline gap-2">
             <span key={st.runs + "-" + st.wickets} className="roll text-[52px] min-[360px]:text-[64px] font-extrabold leading-none tracking-tight tabular-nums">{st.runs}/{st.wickets}</span>
             {!inn.superOver && !test && !solo && m.status === "live"
               ? <button onClick={() => setOversOpen(true)} aria-label="Change the overs for this innings" className="press text-xl font-semibold text-white/85 tabular-nums underline decoration-dotted underline-offset-4">({K.oversLine(m, idx, st)})</button>
@@ -207,18 +178,10 @@ export default function Live() {
             {badges.map((b) => <span key={b} className="rounded-full bg-sun px-2.5 py-1 text-[11px] font-extrabold text-ink">{b}</span>)}
             {turf && <TurfChip end={turf} onClick={() => setPanel("turf")} onAlert={onTurfAlert} />}
           </div>}
-          {voiceSupported && !locked && (
-            <button onClick={toggleMic} aria-label="Score by voice"
-              className={cx("press absolute right-4 top-12 grid h-14 w-14 place-items-center rounded-full text-2xl shadow-lg", mic ? "bg-out text-white" : "bg-sun text-ink")}>
-              {mic ? <span className="live-dot">●</span> : "🎙"}
-            </button>
-          )}
         </div>
       </Header>
 
       <main className="mx-auto max-w-[480px] px-4">
-        {heard && <p className="mt-3 text-center text-sm font-medium text-teal">{heard}</p>}
-        {mic && !heard && <p className="mt-3 text-center text-sm font-medium text-teal">Listening. Say "four", "wide", "out" or "undo"</p>}
         {notice && <p className="mt-3 rounded-2xl bg-sun-soft p-3 text-sm font-medium text-fg">{notice}</p>}
 
         {locked ? (<>
@@ -400,7 +363,6 @@ export default function Live() {
           </div>
           <p className="mb-1 mt-5 text-sm font-semibold text-teal">On this phone</p>
           <Toggle on={!!prefs.wagon} set={(v) => { if (v) track(EV.wagon_wheel_on); setPrefs(m.id, { wagon: v }); }} label="Wagon wheel" hint="Tap where each shot went." />
-          {speakSupported && <Toggle on={!!prefs.speak} set={(v) => { if (v) track(EV.commentary_on); setPrefs(m.id, { speak: v }); }} label="Spoken commentary" hint={mic ? "Quiet while the mic is on, so it doesn't score itself." : "Says each ball out loud."} />}
           <button onClick={closeMore(() => setPanel("turf"))} className="flex w-full items-center gap-3 py-3 text-left">
             <span className="flex-1"><span className="block font-semibold text-fg">Turf timer</span><span className="block text-xs text-mute">{turf ? `Ends at ${new Date(turf).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : "Count down the booked time"}</span></span>
             <span className="text-sm font-semibold text-sun">{turf ? "Change" : "Set"}</span>
