@@ -1,4 +1,3 @@
-/// <reference types="vitest/config" />
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
@@ -16,7 +15,7 @@ export default defineConfig({
         id: "/",
         name: "Gully Cricket Scorer",
         short_name: "Gully Scorer",
-        description: "Score gully cricket by tap or by voice. Works offline, no login.",
+        description: "Score gully cricket ball by ball, track series and player stats, and share scorecards. Works offline, no login.",
         theme_color: "#050507",
         background_color: "#050507",
         display: "standalone",
@@ -43,5 +42,4 @@ export default defineConfig({
       },
     }),
   ],
-  test: { include: ["src/**/*.test.ts"] },
 });
