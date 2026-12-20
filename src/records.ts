@@ -538,7 +538,7 @@ export function busiestDuel(matches: Match[], fmt: Fmt): [string, string] | null
 export interface MatchupRow { batter: string; bowler: string; runs: number; balls: number; dismissals: number; strikeRate: number }
 export interface SingleMatchupRec { batter: string; bowler: string; runs: number; balls: number; dismissals: number; matchId: string; date: number }
 export interface MatchupRecords { topScorers: MatchupRow[]; topInnings: SingleMatchupRec[]; topDismissals: MatchupRow[] }
-export interface PlayerRivals { nemesis: MatchupRow | null; bunny: MatchupRow | null; favoriteBowler: MatchupRow | null }
+export interface PlayerRivals { nemesis: MatchupRow | null; bunny: MatchupRow | null; favoriteBowler: MatchupRow | null; toughestBatter: MatchupRow | null }
 
 function collectMatchups(matches: Match[], fmt: Fmt): { rows: MatchupRow[]; singleAll: SingleMatchupRec[] } {
   const career = new Map<string, { batter: string; bowler: string; runs: number; balls: number; dismissals: number }>();
@@ -597,10 +597,10 @@ export function matchupRecords(matches: Match[], fmt: Fmt, top = 5): MatchupReco
   return { topScorers, topInnings, topDismissals };
 }
 
-/** One player's nemesis (bowler who got them out most), bunny (batter they dismissed most), and favorite bowler to hit. */
+/** One player's nemesis (bowler who got them out most), bunny (batter they dismissed most), favorite bowler to hit, and toughest batter bowled to. */
 export function playerRivals(matches: Match[], name: string, fmt: Fmt): PlayerRivals {
   const key = low(name);
-  if (!key) return { nemesis: null, bunny: null, favoriteBowler: null };
+  if (!key) return { nemesis: null, bunny: null, favoriteBowler: null, toughestBatter: null };
   const { rows } = collectMatchups(matches, fmt);
   const nemesis = rows
     .filter((r) => low(r.batter) === key && r.dismissals > 0)
@@ -611,7 +611,10 @@ export function playerRivals(matches: Match[], name: string, fmt: Fmt): PlayerRi
   const favoriteBowler = rows
     .filter((r) => low(r.batter) === key && r.runs > 0)
     .sort((a, b) => b.runs - a.runs || a.balls - b.balls || a.dismissals - b.dismissals || a.bowler.localeCompare(b.bowler))[0] ?? null;
-  return { nemesis, bunny, favoriteBowler };
+  const toughestBatter = rows
+    .filter((r) => low(r.bowler) === key && r.runs > 0)
+    .sort((a, b) => b.runs - a.runs || a.balls - b.balls || a.dismissals - b.dismissals || a.batter.localeCompare(b.batter))[0] ?? null;
+  return { nemesis, bunny, favoriteBowler, toughestBatter };
 }
 
 // ---------- Partnerships ----------
