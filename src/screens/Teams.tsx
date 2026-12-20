@@ -225,7 +225,7 @@ export function PlayerProfile() {
   const parts = playerPartnerships(pool, player, "limited");
   const bestDay = playerBestDay(pool, player, "limited");
   const bestSer = playerBestSeries(series, pool, matches, player, "limited");
-  const hasRivals = !!(rivals.nemesis || rivals.bunny || rivals.favoriteBowler);
+  const hasRivals = !!(rivals.nemesis || rivals.bunny || rivals.favoriteBowler || rivals.toughestBatter);
   const hasBest = !!(bestDay.runs || bestDay.wickets || bestSer.runs || bestSer.wickets);
   const share = () => { track(EV.share, { what: "skill_card" }); window.open("https://wa.me/?text=" + encodeURIComponent(skillCardText(card)), "_blank"); };
   const recapYear = year ?? new Date().getFullYear();
@@ -360,6 +360,19 @@ export function PlayerProfile() {
                 <span className="shrink-0 text-right tabular-nums">
                   <span className="block text-sm font-bold text-fg">{rivals.favoriteBowler.runs} ({rivals.favoriteBowler.balls})</span>
                   <span className="block text-[11px] text-mute">SR {rivals.favoriteBowler.strikeRate.toFixed(0)}</span>
+                </span>
+              </button>
+            )}
+            {rivals.toughestBatter && (
+              <button onClick={() => openPlayer(rivals.toughestBatter!.batter)} className="press flex min-h-14 w-full items-center gap-3 border-t border-line px-4 py-2.5 text-left">
+                <Badge name={rivals.toughestBatter.batter} size={34} />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[11px] font-medium text-mute">Most runs conceded to</span>
+                  <span className="block truncate font-semibold text-fg">{rivals.toughestBatter.batter}</span>
+                </span>
+                <span className="shrink-0 text-right tabular-nums">
+                  <span className="block text-sm font-bold text-out">{rivals.toughestBatter.runs} ({rivals.toughestBatter.balls})</span>
+                  <span className="block text-[11px] text-mute">SR {rivals.toughestBatter.strikeRate.toFixed(0)}</span>
                 </span>
               </button>
             )}
