@@ -15,6 +15,7 @@ const SERIES_RULES: Rules = {
 
 const teamName = (id: string) => useStore.getState().teams.find((t) => t.id === id)?.name ?? "?";
 export const seriesNames = (s: Series): [string, string] => [teamName(s.a), teamName(s.b)];
+const seriesDate = (ts: number) => new Date(ts).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
 
 /** One-tap button for the next match of a series, or to carry on the one under way. */
 export function SeriesNext({ s, matches, label = "Play next match" }: { s: Series; matches: Match[]; label?: string }) {
@@ -64,7 +65,7 @@ export function SeriesList() {
               <p className="truncate text-lg font-bold text-fg">{s.name}</p>
               <span className="shrink-0 rounded-full bg-sun-soft px-3 py-1 text-sm font-extrabold text-fg tabular-nums">{sc.a}-{sc.b}</span>
             </div>
-            <p className="mt-1 text-sm text-mute">{names[0]} v {names[1]} · {seriesSub(s, sc)}</p>
+            <p className="mt-1 text-sm text-mute">{seriesDate(s.createdAt)} · {seriesSub(s, sc)}</p>
             <p className="mt-1 text-sm font-medium text-fg">{sc.text(names)}</p>
           </Card>
         </button>
@@ -145,7 +146,7 @@ export function SeriesView() {
         <ScoreBoard s={s} matches={matches} />
       </Header>
       <main className="mx-auto max-w-[480px] space-y-3 px-4 pt-4">
-        <p className="text-center text-xs text-mute">{seriesSub(s, seriesScore(s, matches))}{seriesScore(s, matches).done ? " · Ended" : ""}</p>
+        <p className="text-center text-xs text-mute">{seriesDate(s.createdAt)} · {seriesSub(s, sc)}{sc.done ? " · Ended" : ""}</p>
         <SeriesNext s={s} matches={matches} />
         <EndSeries s={s} matches={matches} />
         {awards.length > 0 && (
