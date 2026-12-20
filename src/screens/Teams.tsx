@@ -15,7 +15,7 @@ import { pickPhoto } from "../photoUi";
 import { validPhoto } from "../photo";
 import { recapText } from "../season";
 import { Badge, BottomNav, Card, ConfirmSheet, cx, Header, PrimaryButton, Segmented, Sheet } from "../ui";
-import { playerBestDay, playerPartnerships, playerRivals } from "../records";
+import { playerPartnerships, playerRivals } from "../records";
 import { dateText, playerBestSeries, plural } from "./book/book";
 
 function TeamEditor({ team, onClose }: { team: SavedTeam; onClose: () => void }) {
@@ -223,10 +223,9 @@ export function PlayerProfile() {
   const card = skillCard(pool, player, "limited", info);
   const rivals = playerRivals(pool, player, "limited");
   const parts = playerPartnerships(pool, player, "limited");
-  const bestDay = playerBestDay(pool, player, "limited");
   const bestSer = playerBestSeries(series, pool, matches, player, "limited");
   const hasRivals = !!(rivals.nemesis || rivals.bunny || rivals.favoriteBowler || rivals.toughestBatter);
-  const hasBest = !!(bestDay.runs || bestDay.wickets || bestSer.runs || bestSer.wickets);
+  const hasBest = !!(bestSer.runs || bestSer.wickets);
   const share = () => { track(EV.share, { what: "skill_card" }); window.open("https://wa.me/?text=" + encodeURIComponent(skillCardText(card)), "_blank"); };
   const recapYear = year ?? new Date().getFullYear();
   const recap = recapText(matches, player, recapYear, `${location.origin}${import.meta.env.BASE_URL}`);
@@ -284,24 +283,8 @@ export function PlayerProfile() {
         </Card>
         {hasBest && (
           <Card>
-            <p className="mb-3 text-sm font-semibold text-teal">Best day &amp; series</p>
+            <p className="mb-3 text-sm font-semibold text-teal">Best series</p>
             <div className="grid grid-cols-2 gap-2">
-              {bestDay.runs && (
-                <button onClick={() => go("scorecard", bestDay.runs!.bestMatchId)} className="press min-w-0 rounded-2xl bg-key p-3 text-left">
-                  <span className="block text-[11px] font-medium text-mute">Best day · runs</span>
-                  <span className="block text-2xl font-extrabold text-fg tabular-nums">{bestDay.runs.runs}</span>
-                  <span className="block truncate text-xs text-mute">{plural(bestDay.runs.balls, "ball")} · {dateText(bestDay.runs.date)}</span>
-                  <span className="block text-[11px] text-mute">{plural(bestDay.runs.matches, "match", "matches")}</span>
-                </button>
-              )}
-              {bestDay.wickets && (
-                <button onClick={() => go("scorecard", bestDay.wickets!.bestMatchId)} className="press min-w-0 rounded-2xl bg-key p-3 text-left">
-                  <span className="block text-[11px] font-medium text-mute">Best day · wickets</span>
-                  <span className="block text-2xl font-extrabold text-fg tabular-nums">{bestDay.wickets.wickets}</span>
-                  <span className="block truncate text-xs text-mute">{plural(bestDay.wickets.conceded, "run")} · {dateText(bestDay.wickets.date)}</span>
-                  <span className="block text-[11px] text-mute">{plural(bestDay.wickets.matches, "match", "matches")}</span>
-                </button>
-              )}
               {bestSer.runs && (
                 <button onClick={() => { useStore.setState({ seriesId: bestSer.runs!.seriesId }); go("series"); }} className="press min-w-0 rounded-2xl bg-key p-3 text-left">
                   <span className="block text-[11px] font-medium text-mute">Best series · runs</span>
